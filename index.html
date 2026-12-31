@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ذاكرة العباقرة: 28 مجالاً • حتى 4 لاعبين و32 خانة</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet" />
@@ -177,6 +178,35 @@
       pointer-events: none;
       z-index: 60;
     }
+
+    .card-scene.is-disabled .card-inner {
+      cursor: not-allowed;
+    }
+    .card-scene.is-disabled:not(.is-flipped):not(.is-matched):hover .card-front {
+      border-color: var(--border);
+      box-shadow: none;
+    }
+    .card-scene.is-disabled:not(.is-flipped):not(.is-matched):active .card-inner {
+      transform: none;
+    }
+
+    @keyframes reactPop {
+      0% { transform: translate(-50%, 10px) scale(0.8); opacity: 0; }
+      18% { transform: translate(-50%, 0) scale(1.05); opacity: 1; }
+      82% { transform: translate(-50%, -6px) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -18px) scale(0.95); opacity: 0; }
+    }
+    #reactionFloat {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      z-index: 55;
+      pointer-events: none;
+    }
+    #reactionFloat.show {
+      animation: reactPop 2.1s cubic-bezier(0.2, 0.9, 0.3, 1.05) forwards;
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col min-h-screen">
@@ -224,8 +254,8 @@
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <h2 class="text-lg sm:text-xl font-extrabold text-[var(--foreground)]">اختر مجالك وعدد اللاعبين!</h2>
-            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">28 مجالاً مستقلاً • 16 زوجاً لكل مجال (448 زوجاً!) • تحدٍ فردي أو جماعي حتى 4 لاعبين 🏆</p>
+            <h2 class="text-lg sm:text-xl font-extrabold text-[var(--foreground)]">اختر مجالك وابدأ التحدي!</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">28 مجالاً مستقلاً • 448 زوجاً • لعب محلي أو عن بُعد حتى 4 لاعبين 🏆</p>
           </div>
           <div id="lobbyBestBadge" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-bold self-start sm:self-auto">
             <span>🏆</span>
@@ -234,61 +264,176 @@
           </div>
         </div>
 
-        <!-- Grouped Category Picker -->
-        <div id="categoryGroups" class="space-y-3"></div>
+        <!-- Mode Switcher: Local vs Online -->
+        <div class="grid grid-cols-2 gap-2 bg-[var(--background)] p-1.5 rounded-xl border border-[var(--border)]">
+          <button id="modeLocalBtn" type="button"
+            class="py-2.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer transition-colors">
+            🏠 نفس الجهاز (محلي)
+          </button>
+          <button id="modeOnlineBtn" type="button"
+            class="py-2.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer transition-colors">
+            🌐 لعب عن بُعد (أونلاين)
+          </button>
+        </div>
 
-        <!-- Options Row -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-[var(--border)]">
-          <!-- Match Style -->
-          <div class="space-y-1.5">
-            <div class="text-xs font-bold text-[var(--muted-foreground)]">أسلوب المطابقة</div>
-            <div class="grid grid-cols-2 gap-1.5 bg-[var(--background)] p-1 rounded-xl border border-[var(--border)]">
-              <button type="button" data-style="smart"
-                class="style-opt py-1.5 px-2 rounded-lg text-xs font-bold cursor-pointer transition-colors">
-                🧩 ربط ذكي
-              </button>
-              <button type="button" data-style="classic"
-                class="style-opt py-1.5 px-2 rounded-lg text-xs font-bold cursor-pointer transition-colors">
-                🪞 تطابق رمز
-              </button>
-            </div>
-            <p id="styleHint" class="text-xs text-[var(--muted-foreground)] leading-snug"></p>
+        <!-- ONLINE MULTIPLAYER PANEL -->
+        <div id="onlinePanel" class="hidden space-y-3 p-3 sm:p-4 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+          <!-- Name Input -->
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+            <label for="onlineNameInput" class="text-xs font-bold text-[var(--muted-foreground)] shrink-0">اسمك في الغرفة:</label>
+            <input id="onlineNameInput" type="text" maxlength="16" placeholder="مثال: رياض"
+              class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-sm font-bold outline-none focus:border-[var(--primary)]" />
           </div>
 
-          <!-- Players: 1, 2, 3, 4 -->
-          <div class="space-y-1.5">
-            <div class="text-xs font-bold text-[var(--muted-foreground)]">عدد اللاعبين (حتى 4!)</div>
-            <div class="grid grid-cols-4 gap-1 bg-[var(--background)] p-1 rounded-xl border border-[var(--border)]">
-              <button type="button" data-players="1"
-                class="players-opt py-1.5 px-1 rounded-lg text-xs font-bold cursor-pointer transition-colors">1</button>
-              <button type="button" data-players="2"
-                class="players-opt py-1.5 px-1 rounded-lg text-xs font-bold cursor-pointer transition-colors">2</button>
-              <button type="button" data-players="3"
-                class="players-opt py-1.5 px-1 rounded-lg text-xs font-bold cursor-pointer transition-colors">3</button>
-              <button type="button" data-players="4"
-                class="players-opt py-1.5 px-1 rounded-lg text-xs font-bold cursor-pointer transition-colors">4</button>
-            </div>
-            <p id="playersHint" class="text-xs text-[var(--muted-foreground)] leading-snug"></p>
+          <div id="onlineUnavailableNote" class="hidden p-3 rounded-xl border text-xs font-bold text-center"
+            style="border-color: var(--error); color: var(--error); background: var(--card);">
+            تعذّر تحميل مكتبة اللعب عن بُعد (تأكد من الاتصال بالإنترنت أو افتح رابط الموقع المباشر).
           </div>
 
-          <!-- Difficulty / Pairs: 7, 9, 11, 13, 15, 16 -->
-          <div class="space-y-1.5">
-            <div class="text-xs font-bold text-[var(--muted-foreground)]">عدد الأزواج (حتى 32 خانة!)</div>
-            <div class="grid grid-cols-6 gap-1 bg-[var(--background)] p-1 rounded-xl border border-[var(--border)]">
-              <button type="button" data-pairs="7"
-                class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">7</button>
-              <button type="button" data-pairs="9"
-                class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">9</button>
-              <button type="button" data-pairs="11"
-                class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">11</button>
-              <button type="button" data-pairs="13"
-                class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">13</button>
-              <button type="button" data-pairs="15"
-                class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">15</button>
-              <button type="button" data-pairs="16"
-                class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">16</button>
+          <!-- Create / Join Cards -->
+          <div id="onlineSetupGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2.5 flex flex-col justify-between">
+              <div class="space-y-1">
+                <div class="text-sm font-extrabold text-[var(--foreground)]">👑 إنشاء غرفة جديدة</div>
+                <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">أنشئ غرفة خاصة بك وشارك الرمز أو الرابط مع أصدقائك عبر واتساب (حتى 4 لاعبين).</p>
+              </div>
+              <button id="createRoomBtn" type="button"
+                class="w-full py-2.5 rounded-xl font-extrabold text-xs sm:text-sm cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98]"
+                style="background: var(--primary); color: var(--primary-foreground);">
+                إنشاء غرفة جديدة 🚀
+              </button>
             </div>
-            <p id="diffHint" class="text-xs text-[var(--muted-foreground)] leading-snug"></p>
+
+            <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2.5 flex flex-col justify-between">
+              <div class="space-y-1">
+                <div class="text-sm font-extrabold text-[var(--foreground)]">🚪 الانضمام إلى غرفة</div>
+                <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">أدخل رمز الغرفة (5 أحرف) أو الصق رابط الدعوة الذي وصلك من صديقك.</p>
+              </div>
+              <div class="flex gap-2">
+                <input id="joinCodeInput" type="text" maxlength="120" placeholder="K7M4P" dir="ltr"
+                  class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-sm font-mono font-extrabold text-center uppercase tracking-widest outline-none focus:border-[var(--primary)]" />
+                <button id="joinRoomBtn" type="button"
+                  class="px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm cursor-pointer shrink-0 border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90">
+                  دخول 🚪
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Status / Error Box -->
+          <div id="onlineStatusBox" class="hidden px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-bold text-center text-[var(--foreground)]"></div>
+
+          <!-- Active Room Waiting Area -->
+          <div id="onlineRoomBox" class="hidden space-y-3">
+            <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div class="space-y-1">
+                <div class="text-xs font-bold text-[var(--muted-foreground)]">رمز الغرفة (أرسله لأصدقائك)</div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span id="roomCodeDisplay" dir="ltr" class="font-mono text-2xl font-black tracking-widest px-3 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] select-all">-----</span>
+                  <span id="roomRoleBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">👑 أنت المضيف</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button id="copyCodeBtn" type="button"
+                  class="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-bold cursor-pointer">
+                  📋 نسخ الرمز
+                </button>
+                <button id="copyLinkBtn" type="button"
+                  class="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-bold cursor-pointer">
+                  🔗 نسخ الرابط
+                </button>
+                <button id="whatsappShareBtn" type="button"
+                  class="px-3 py-2 rounded-lg text-xs font-bold cursor-pointer"
+                  style="background: #16a34a; color: #ffffff;">
+                  💬 واتساب
+                </button>
+              </div>
+            </div>
+
+            <!-- Connected Players -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs font-bold text-[var(--muted-foreground)]">
+                <span>اللاعبون المتصلون</span>
+                <span id="onlinePlayersCount" class="font-mono tabular-nums">1/4</span>
+              </div>
+              <div id="onlinePlayersList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
+            </div>
+
+            <!-- Guest Waiting Summary -->
+            <div id="guestWaitingBanner" class="hidden p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-center space-y-1">
+              <div class="text-xs font-extrabold text-[var(--foreground)]">⏳ في انتظار المضيف لبدء اللعبة...</div>
+              <div id="guestConfigSummary" class="text-xs text-[var(--muted-foreground)]"></div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <p id="hostWaitHint" class="text-xs text-[var(--muted-foreground)]">بمجرد دخول صديق واحد على الأقل، اضغط زر البدء بالأسفل.</p>
+              <button id="leaveRoomBtn" type="button"
+                class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-xs font-bold cursor-pointer shrink-0"
+                style="color: var(--error);">
+                مغادرة الغرفة
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Round Configuration (Local OR Host in Online Room) -->
+        <div id="roundConfigWrap" class="space-y-4">
+          <!-- Grouped Category Picker -->
+          <div id="categoryGroups" class="space-y-3"></div>
+
+          <!-- Options Row -->
+          <div id="optionsRow" class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-[var(--border)]">
+            <!-- Match Style -->
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold text-[var(--muted-foreground)]">أسلوب المطابقة</div>
+              <div class="grid grid-cols-2 gap-1.5 bg-[var(--background)] p-1 rounded-xl border border-[var(--border)]">
+                <button type="button" data-style="smart"
+                  class="style-opt py-1.5 px-2 rounded-lg text-xs font-bold cursor-pointer transition-colors">
+                  🧩 ربط ذكي
+                </button>
+                <button type="button" data-style="classic"
+                  class="style-opt py-1.5 px-2 rounded-lg text-xs font-bold cursor-pointer transition-colors">
+                  🪞 تطابق رمز
+                </button>
+              </div>
+              <p id="styleHint" class="text-xs text-[var(--muted-foreground)] leading-snug"></p>
+            </div>
+
+            <!-- Players: 1, 2, 3, 4 (Local only) -->
+            <div id="localPlayersBox" class="space-y-1.5">
+              <div class="text-xs font-bold text-[var(--muted-foreground)]">عدد اللاعبين (حتى 4!)</div>
+              <div class="grid grid-cols-4 gap-1 bg-[var(--background)] p-1 rounded-xl border border-[var(--border)]">
+                <button type="button" data-players="1"
+                  class="players-opt py-1.5 px-1 rounded-lg text-xs font-bold cursor-pointer transition-colors">1</button>
+                <button type="button" data-players="2"
+                  class="players-opt py-1.5 px-1 rounded-lg text-xs font-bold cursor-pointer transition-colors">2</button>
+                <button type="button" data-players="3"
+                  class="players-opt py-1.5 px-1 rounded-lg text-xs font-bold cursor-pointer transition-colors">3</button>
+                <button type="button" data-players="4"
+                  class="players-opt py-1.5 px-1 rounded-lg text-xs font-bold cursor-pointer transition-colors">4</button>
+              </div>
+              <p id="playersHint" class="text-xs text-[var(--muted-foreground)] leading-snug"></p>
+            </div>
+
+            <!-- Difficulty / Pairs: 7, 9, 11, 13, 15, 16 -->
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold text-[var(--muted-foreground)]">عدد الأزواج (حتى 32 خانة!)</div>
+              <div class="grid grid-cols-6 gap-1 bg-[var(--background)] p-1 rounded-xl border border-[var(--border)]">
+                <button type="button" data-pairs="7"
+                  class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">7</button>
+                <button type="button" data-pairs="9"
+                  class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">9</button>
+                <button type="button" data-pairs="11"
+                  class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">11</button>
+                <button type="button" data-pairs="13"
+                  class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">13</button>
+                <button type="button" data-pairs="15"
+                  class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">15</button>
+                <button type="button" data-pairs="16"
+                  class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">16</button>
+              </div>
+              <p id="diffHint" class="text-xs text-[var(--muted-foreground)] leading-snug"></p>
+            </div>
           </div>
         </div>
 
@@ -305,11 +450,12 @@
 
       <!-- Live Stats Strip -->
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-xs">
+        <div class="flex items-center gap-2 text-xs flex-wrap">
           <span id="activeCatBadge" class="font-bold px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">
             🌐 كل المجالات
           </span>
           <span id="activeStyleBadge" class="text-[var(--muted-foreground)] font-medium hidden sm:inline">ربط ذكي</span>
+          <span id="onlineGameBadge" class="hidden font-mono font-bold px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">🌐 -----</span>
         </div>
 
         <!-- Solo Stats -->
@@ -339,6 +485,17 @@
         اضغط على أي بطاقتين لإيجاد الزوج الصحيح!
       </div>
 
+      <!-- Quick Reactions (Online Only) -->
+      <div id="onlineReactionsBar" class="hidden flex items-center justify-center gap-1.5 flex-wrap">
+        <span class="text-xs font-bold text-[var(--muted-foreground)] ml-1">تفاعل سريع:</span>
+        <button type="button" data-react="🔥" class="react-btn px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] text-sm cursor-pointer">🔥</button>
+        <button type="button" data-react="👏" class="react-btn px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] text-sm cursor-pointer">👏</button>
+        <button type="button" data-react="😂" class="react-btn px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] text-sm cursor-pointer">😂</button>
+        <button type="button" data-react="😱" class="react-btn px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] text-sm cursor-pointer">😱</button>
+        <button type="button" data-react="🤔" class="react-btn px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] text-sm cursor-pointer">🤔</button>
+        <button type="button" data-react="🎯" class="react-btn px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] text-sm cursor-pointer">🎯</button>
+      </div>
+
       <!-- Centered Flexible Card Board -->
       <div class="w-full pb-4">
         <div id="boardGrid"></div>
@@ -346,6 +503,13 @@
     </section>
 
   </main>
+
+  <!-- Floating Reaction Pill -->
+  <div id="reactionFloat" class="hidden px-4 py-2 rounded-full bg-[var(--card)] border-2 shadow-xl text-sm font-extrabold flex items-center gap-2"
+    style="border-color: var(--primary); color: var(--foreground);">
+    <span id="reactionEmoji" class="text-xl leading-none">🔥</span>
+    <span id="reactionText"></span>
+  </div>
 
   <!-- WIN MODAL -->
   <div id="winModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm" style="background: var(--overlay);">
@@ -383,6 +547,8 @@
 
       <!-- Dynamic Podium for 2-4 Players -->
       <div id="winMultiMetrics" class="hidden space-y-2 text-right"></div>
+
+      <p id="winGuestNote" class="hidden text-xs font-bold text-[var(--muted-foreground)]">⏳ في انتظار المضيف لبدء جولة جديدة...</p>
 
       <div class="flex flex-col sm:flex-row gap-2 pt-1">
         <button id="playAgainBtn" type="button"
@@ -1066,15 +1232,201 @@
     };
 
     const BEST_KEY = 'genius_memory_best_v4';
+    const NAME_KEY = 'genius_memory_name_v1';
+    const ROOM_PREFIX = 'dakira2026-';
+    const ALLOWED_REACTS = ['🔥', '👏', '😂', '😱', '🤔', '🎯'];
+    const PEER_CONFIG = {
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:stun.cloudflare.com:3478' }
+        ]
+      }
+    };
+
     let bestScores = {};
     try { bestScores = JSON.parse(localStorage.getItem(BEST_KEY) || '{}'); } catch { bestScores = {}; }
 
+    let savedName = '';
+    try { savedName = localStorage.getItem(NAME_KEY) || ''; } catch { savedName = ''; }
+
+    let playMode = 'local'; // 'local' | 'online'
     let game = null;
     let timerInterval = null;
+    let pendingTimers = [];
+    let reactionTimer = null;
+    let lastReactAt = 0;
+
+    // Online Networking State
+    const net = {
+      active: false,      // true when inside a room (host or guest)
+      role: null,         // 'host' | 'guest' | null
+      roomCode: '',
+      peer: null,
+      hostConn: null,     // guest -> host DataConnection
+      guestConns: new Map(), // peerId -> { conn, slot }
+      players: [],        // [{ id, name, color, emoji, slot, connected }]
+      mySlot: -1,
+      phase: 'idle',      // 'idle' | 'connecting' | 'waiting' | 'playing' | 'finished'
+      createRetries: 0
+    };
+
+    // ==================== HELPERS ====================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function schedule(fn, ms) {
+      const id = setTimeout(() => {
+        pendingTimers = pendingTimers.filter(t => t !== id);
+        fn();
+      }, ms);
+      pendingTimers.push(id);
+      return id;
+    }
+
+    function clearPendingTimers() {
+      pendingTimers.forEach(id => clearTimeout(id));
+      pendingTimers = [];
+    }
+
+    function getMyName() {
+      const raw = (onlineNameInput.value || '').trim().slice(0, 16);
+      const fallback = net.role === 'host' ? 'المضيف' : 'لاعب';
+      const finalName = raw || fallback;
+      try { localStorage.setItem(NAME_KEY, finalName); } catch {}
+      return finalName;
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 5; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    function extractRoomCode(input) {
+      const s = String(input || '').trim();
+      const match = s.match(/[?&]room=([A-Za-z0-9]{4,8})/i);
+      if (match) return match[1].toUpperCase();
+      return s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    }
+
+    function getInviteLink(code) {
+      const base = `${window.location.origin}${window.location.pathname}`;
+      return `${base}?room=${encodeURIComponent(code)}`;
+    }
+
+    function setOnlineStatus(msg, tone = 'info') {
+      if (!msg) {
+        onlineStatusBox.classList.add('hidden');
+        onlineStatusBox.textContent = '';
+        return;
+      }
+      onlineStatusBox.classList.remove('hidden');
+      onlineStatusBox.textContent = msg;
+      if (tone === 'error') {
+        onlineStatusBox.style.borderColor = 'var(--error)';
+        onlineStatusBox.style.color = 'var(--error)';
+      } else if (tone === 'success') {
+        onlineStatusBox.style.borderColor = 'var(--success)';
+        onlineStatusBox.style.color = 'var(--success)';
+      } else {
+        onlineStatusBox.style.borderColor = 'var(--border)';
+        onlineStatusBox.style.color = 'var(--foreground)';
+      }
+    }
+
+    function showReactionFloat(emoji, name) {
+      reactionEmoji.textContent = emoji;
+      reactionText.textContent = name;
+      reactionFloat.classList.remove('hidden', 'show');
+      void reactionFloat.offsetWidth;
+      reactionFloat.classList.add('show');
+      clearTimeout(reactionTimer);
+      reactionTimer = setTimeout(() => {
+        reactionFloat.classList.add('hidden');
+        reactionFloat.classList.remove('show');
+      }, 2150);
+    }
+
+    function isOnlineGame() {
+      return !!(game && game.online);
+    }
+
+    function getConfigSummaryText(cfg) {
+      const catObj = CATEGORIES.find(c => c.id === cfg.cat) || CATEGORIES[0];
+      const stText = cfg.style === 'smart' ? '🧩 ربط ذكي' : '🪞 تطابق رمز';
+      return `${catObj.icon} ${catObj.name} • ${stText} • ${cfg.pairs * 2} خانة`;
+    }
+
+    function findPlayerBySlot(list, slot) {
+      return list.find(p => p.slot === slot) || { slot, name: `لاعب ${slot + 1}`, color: PLAYER_COLORS[slot % 4], emoji: PLAYER_EMOJIS[slot % 4], connected: true };
+    }
+
+    function copyText(text, btnEl, doneLabel) {
+      const orig = btnEl.textContent;
+      const onDone = () => {
+        btnEl.textContent = doneLabel;
+        setTimeout(() => { btnEl.textContent = orig; }, 1400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onDone).catch(() => fallbackCopy(text, onDone));
+      } else {
+        fallbackCopy(text, onDone);
+      }
+    }
+
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch {}
+      document.body.removeChild(ta);
+      cb();
+    }
 
     // ==================== DOM REFS ====================
     const lobbyView = document.getElementById('lobbyView');
     const gameView = document.getElementById('gameView');
+    const modeLocalBtn = document.getElementById('modeLocalBtn');
+    const modeOnlineBtn = document.getElementById('modeOnlineBtn');
+    const onlinePanel = document.getElementById('onlinePanel');
+    const onlineNameInput = document.getElementById('onlineNameInput');
+    const onlineUnavailableNote = document.getElementById('onlineUnavailableNote');
+    const onlineSetupGrid = document.getElementById('onlineSetupGrid');
+    const createRoomBtn = document.getElementById('createRoomBtn');
+    const joinCodeInput = document.getElementById('joinCodeInput');
+    const joinRoomBtn = document.getElementById('joinRoomBtn');
+    const onlineStatusBox = document.getElementById('onlineStatusBox');
+    const onlineRoomBox = document.getElementById('onlineRoomBox');
+    const roomCodeDisplay = document.getElementById('roomCodeDisplay');
+    const roomRoleBadge = document.getElementById('roomRoleBadge');
+    const copyCodeBtn = document.getElementById('copyCodeBtn');
+    const copyLinkBtn = document.getElementById('copyLinkBtn');
+    const whatsappShareBtn = document.getElementById('whatsappShareBtn');
+    const onlinePlayersCount = document.getElementById('onlinePlayersCount');
+    const onlinePlayersList = document.getElementById('onlinePlayersList');
+    const guestWaitingBanner = document.getElementById('guestWaitingBanner');
+    const guestConfigSummary = document.getElementById('guestConfigSummary');
+    const hostWaitHint = document.getElementById('hostWaitHint');
+    const leaveRoomBtn = document.getElementById('leaveRoomBtn');
+    const roundConfigWrap = document.getElementById('roundConfigWrap');
+    const optionsRow = document.getElementById('optionsRow');
+    const localPlayersBox = document.getElementById('localPlayersBox');
+
     const categoryGroups = document.getElementById('categoryGroups');
     const styleHint = document.getElementById('styleHint');
     const playersHint = document.getElementById('playersHint');
@@ -1091,6 +1443,7 @@
 
     const activeCatBadge = document.getElementById('activeCatBadge');
     const activeStyleBadge = document.getElementById('activeStyleBadge');
+    const onlineGameBadge = document.getElementById('onlineGameBadge');
     const soloStats = document.getElementById('soloStats');
     const multiStats = document.getElementById('multiStats');
     const pairsFoundText = document.getElementById('pairsFoundText');
@@ -1099,6 +1452,10 @@
     const streakBadge = document.getElementById('streakBadge');
 
     const toastBar = document.getElementById('toastBar');
+    const onlineReactionsBar = document.getElementById('onlineReactionsBar');
+    const reactionFloat = document.getElementById('reactionFloat');
+    const reactionEmoji = document.getElementById('reactionEmoji');
+    const reactionText = document.getElementById('reactionText');
     const boardGrid = document.getElementById('boardGrid');
 
     const winModal = document.getElementById('winModal');
@@ -1109,6 +1466,7 @@
     const winRecordBadge = document.getElementById('winRecordBadge');
     const winSoloMetrics = document.getElementById('winSoloMetrics');
     const winMultiMetrics = document.getElementById('winMultiMetrics');
+    const winGuestNote = document.getElementById('winGuestNote');
     const winScore = document.getElementById('winScore');
     const winMoves = document.getElementById('winMoves');
     const winTime = document.getElementById('winTime');
@@ -1119,7 +1477,7 @@
     // ==================== RESPONSIVE BOARD LAYOUT ====================
     function applyBoardCols() {
       const w = window.innerWidth;
-      const total = config.pairs * 2;
+      const total = (isOnlineGame() ? game.pairs : config.pairs) * 2;
       let cols = 4;
       let gap = 8;
 
@@ -1149,6 +1507,101 @@
     window.addEventListener('resize', () => { if (game) applyBoardCols(); });
 
     // ==================== LOBBY RENDERING ====================
+    function updateModeUI() {
+      const isOnline = playMode === 'online';
+      modeLocalBtn.style.background = !isOnline ? 'var(--primary)' : 'transparent';
+      modeLocalBtn.style.color = !isOnline ? 'var(--primary-foreground)' : 'var(--foreground)';
+      modeOnlineBtn.style.background = isOnline ? 'var(--primary)' : 'transparent';
+      modeOnlineBtn.style.color = isOnline ? 'var(--primary-foreground)' : 'var(--foreground)';
+
+      onlinePanel.classList.toggle('hidden', !isOnline);
+      localPlayersBox.classList.toggle('hidden', isOnline);
+      optionsRow.classList.toggle('md:grid-cols-3', !isOnline);
+      optionsRow.classList.toggle('md:grid-cols-2', isOnline);
+
+      if (isOnline) {
+        const peerOk = typeof Peer !== 'undefined';
+        onlineUnavailableNote.classList.toggle('hidden', peerOk);
+        createRoomBtn.disabled = !peerOk || net.phase === 'connecting';
+        joinRoomBtn.disabled = !peerOk || net.phase === 'connecting';
+        createRoomBtn.style.opacity = createRoomBtn.disabled ? '0.55' : '1';
+        joinRoomBtn.style.opacity = joinRoomBtn.disabled ? '0.55' : '1';
+
+        const inRoom = net.active;
+        onlineSetupGrid.classList.toggle('hidden', inRoom);
+        onlineRoomBox.classList.toggle('hidden', !inRoom);
+        onlineNameInput.parentElement.classList.toggle('hidden', inRoom);
+
+        if (!inRoom) {
+          roundConfigWrap.classList.add('hidden');
+          startBtn.classList.add('hidden');
+          lobbyBestBadge.classList.add('hidden');
+        } else if (net.role === 'host') {
+          roundConfigWrap.classList.remove('hidden');
+          guestWaitingBanner.classList.add('hidden');
+          hostWaitHint.classList.remove('hidden');
+          roomRoleBadge.textContent = '👑 أنت المضيف';
+          const connectedCount = net.players.filter(p => p.connected).length;
+          startBtn.classList.remove('hidden');
+          startBtn.disabled = connectedCount < 2;
+          startBtn.style.opacity = connectedCount < 2 ? '0.5' : '1';
+          startBtn.textContent = connectedCount < 2
+            ? 'في انتظار انضمام لاعب آخر... ⏳'
+            : `ابدأ اللعبة للجميع (${connectedCount} لاعبين) 🚀`;
+          hostWaitHint.textContent = connectedCount < 2
+            ? 'شارك رمز الغرفة أو رابط واتساب ليدخل أصدقاؤك.'
+            : 'يمكنكم البدء الآن أو انتظار دخول لاعبين إضافيين (حتى 4).';
+        } else {
+          roundConfigWrap.classList.add('hidden');
+          guestWaitingBanner.classList.remove('hidden');
+          hostWaitHint.classList.add('hidden');
+          roomRoleBadge.textContent = '🎮 ضيف في الغرفة';
+          guestConfigSummary.textContent = `اختيار المضيف: ${getConfigSummaryText(config)}`;
+          startBtn.classList.add('hidden');
+        }
+        renderOnlinePlayersList();
+      } else {
+        roundConfigWrap.classList.remove('hidden');
+        startBtn.classList.remove('hidden');
+        startBtn.disabled = false;
+        startBtn.style.opacity = '1';
+        startBtn.textContent = 'ابدأ التحدي الآن 🚀';
+      }
+      updateLobbyMeta();
+    }
+
+    function renderOnlinePlayersList() {
+      if (!net.active) return;
+      roomCodeDisplay.textContent = net.roomCode;
+      const connectedPlayers = net.players.filter(p => p.connected).sort((a, b) => a.slot - b.slot);
+      onlinePlayersCount.textContent = `${connectedPlayers.length}/4`;
+      onlinePlayersList.innerHTML = '';
+
+      for (let slot = 0; slot < 4; slot++) {
+        const p = connectedPlayers.find(pl => pl.slot === slot);
+        const card = document.createElement('div');
+        if (p) {
+          const isMe = p.slot === net.mySlot;
+          card.className = 'flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[var(--card)]';
+          card.style.border = `2px solid ${p.color}`;
+          card.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-base leading-none">${p.emoji}</span>
+              <span class="text-xs font-extrabold truncate text-[var(--foreground)]">${escapeHtml(p.name)}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0 text-xs font-bold">
+              ${p.slot === 0 ? '<span title="المضيف">👑</span>' : ''}
+              ${isMe ? '<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">أنت</span>' : ''}
+            </div>
+          `;
+        } else {
+          card.className = 'flex items-center justify-center px-3 py-2.5 rounded-xl border border-dashed border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--muted-foreground)]';
+          card.textContent = `مكان شاغر ${slot + 1}`;
+        }
+        onlinePlayersList.appendChild(card);
+      }
+    }
+
     function makeCatBtn(c, fullWidth = false) {
       const selected = config.cat === c.id;
       const btn = document.createElement('button');
@@ -1171,6 +1624,7 @@
         sfx.flip();
         renderCategories();
         updateLobbyMeta();
+        if (net.active && net.role === 'host') broadcastRoomState();
       });
       return btn;
     }
@@ -1237,24 +1691,492 @@
       };
       diffHint.textContent = dLabels[config.pairs] || '';
 
-      const key = `${config.cat}_${config.style}_${config.pairs}`;
-      if (bestScores[key]) {
-        lobbyBestBadge.classList.remove('hidden');
-        lobbyBestText.textContent = bestScores[key];
+      if (playMode === 'local') {
+        const key = `${config.cat}_${config.style}_${config.pairs}`;
+        if (bestScores[key]) {
+          lobbyBestBadge.classList.remove('hidden');
+          lobbyBestText.textContent = bestScores[key];
+        } else {
+          lobbyBestBadge.classList.add('hidden');
+        }
       } else {
         lobbyBestBadge.classList.add('hidden');
       }
     }
 
     document.querySelectorAll('.style-opt').forEach(btn => {
-      btn.addEventListener('click', () => { config.style = btn.dataset.style; sfx.flip(); updateLobbyMeta(); });
+      btn.addEventListener('click', () => {
+        config.style = btn.dataset.style;
+        sfx.flip();
+        updateLobbyMeta();
+        if (net.active && net.role === 'host') broadcastRoomState();
+      });
     });
     document.querySelectorAll('.players-opt').forEach(btn => {
       btn.addEventListener('click', () => { config.players = Number(btn.dataset.players); sfx.flip(); updateLobbyMeta(); });
     });
     document.querySelectorAll('.diff-opt').forEach(btn => {
-      btn.addEventListener('click', () => { config.pairs = Number(btn.dataset.pairs); sfx.flip(); updateLobbyMeta(); });
+      btn.addEventListener('click', () => {
+        config.pairs = Number(btn.dataset.pairs);
+        sfx.flip();
+        updateLobbyMeta();
+        if (net.active && net.role === 'host') broadcastRoomState();
+      });
     });
+
+    // ==================== PEERJS ONLINE MULTIPLAYER ====================
+    function destroyPeer() {
+      if (net.hostConn) {
+        try { net.hostConn.close(); } catch {}
+        net.hostConn = null;
+      }
+      net.guestConns.forEach(({ conn }) => {
+        try { conn.close(); } catch {}
+      });
+      net.guestConns.clear();
+      if (net.peer) {
+        try { net.peer.destroy(); } catch {}
+        net.peer = null;
+      }
+      net.active = false;
+      net.role = null;
+      net.roomCode = '';
+      net.players = [];
+      net.mySlot = -1;
+      net.phase = 'idle';
+    }
+
+    function sendToHost(payload) {
+      if (net.hostConn && net.hostConn.open) {
+        net.hostConn.send(payload);
+      }
+    }
+
+    function broadcast(payload) {
+      net.guestConns.forEach(({ conn }) => {
+        if (conn && conn.open) {
+          try { conn.send(payload); } catch {}
+        }
+      });
+    }
+
+    function broadcastRoomState() {
+      if (net.role !== 'host') return;
+      broadcast({
+        type: 'ROOM_STATE',
+        players: net.players,
+        config: { cat: config.cat, style: config.style, pairs: config.pairs },
+        phase: net.phase
+      });
+    }
+
+    function createOnlineRoom(isRetry = false) {
+      sfx.unlock();
+      if (typeof Peer === 'undefined') {
+        updateModeUI();
+        return;
+      }
+      if (!isRetry) net.createRetries = 0;
+      const myName = getMyName();
+      destroyPeer();
+      net.phase = 'connecting';
+      setOnlineStatus('⏳ جاري إنشاء الغرفة وتجهيز الرابط...');
+      updateModeUI();
+
+      const code = generateRoomCode();
+      const peer = new Peer(ROOM_PREFIX + code, PEER_CONFIG);
+      net.peer = peer;
+
+      peer.on('open', () => {
+        net.active = true;
+        net.role = 'host';
+        net.roomCode = code;
+        net.mySlot = 0;
+        net.phase = 'waiting';
+        net.players = [{
+          id: peer.id,
+          name: myName,
+          color: PLAYER_COLORS[0],
+          emoji: PLAYER_EMOJIS[0],
+          slot: 0,
+          connected: true
+        }];
+        setOnlineStatus('');
+        updateModeUI();
+      });
+
+      peer.on('connection', (conn) => {
+        conn.on('data', (msg) => handleHostMessage(conn, msg));
+        conn.on('close', () => handleGuestDisconnect(conn));
+        conn.on('error', () => handleGuestDisconnect(conn));
+      });
+
+      peer.on('error', (err) => {
+        if (err && err.type === 'unavailable-id' && net.createRetries < 3) {
+          net.createRetries++;
+          createOnlineRoom(true);
+          return;
+        }
+        destroyPeer();
+        setOnlineStatus(getPeerErrorArabic(err), 'error');
+        updateModeUI();
+      });
+
+      peer.on('disconnected', () => {
+        if (net.peer && !net.peer.destroyed) {
+          try { net.peer.reconnect(); } catch {}
+        }
+      });
+    }
+
+    function joinOnlineRoom() {
+      sfx.unlock();
+      if (typeof Peer === 'undefined') {
+        updateModeUI();
+        return;
+      }
+      const code = extractRoomCode(joinCodeInput.value);
+      if (code.length < 4) {
+        setOnlineStatus('أدخل رمز غرفة صحيح مكوّن من 5 أحرف أو الصق رابط الدعوة.', 'error');
+        return;
+      }
+      const myName = getMyName();
+      destroyPeer();
+      net.phase = 'connecting';
+      setOnlineStatus(`⏳ جاري الاتصال بالغرفة ${code}...`);
+      updateModeUI();
+
+      const peer = new Peer(PEER_CONFIG);
+      net.peer = peer;
+
+      peer.on('open', () => {
+        const conn = peer.connect(ROOM_PREFIX + code, { reliable: true });
+        net.hostConn = conn;
+        net.roomCode = code;
+
+        const joinTimeout = setTimeout(() => {
+          if (net.phase === 'connecting') {
+            destroyPeer();
+            setOnlineStatus('تعذّر الوصول إلى الغرفة. تأكد من صحة الرمز أو من اتصال المضيف بالإنترنت.', 'error');
+            updateModeUI();
+          }
+        }, 12000);
+
+        conn.on('open', () => {
+          conn.send({ type: 'JOIN', name: myName });
+        });
+
+        conn.on('data', (msg) => {
+          clearTimeout(joinTimeout);
+          handleGuestMessage(msg);
+        });
+
+        conn.on('close', () => {
+          clearTimeout(joinTimeout);
+          if (net.active && net.role === 'guest') {
+            returnToOnlineSetup('غادر المضيف الغرفة أو انقطع الاتصال.');
+          }
+        });
+
+        conn.on('error', () => {
+          clearTimeout(joinTimeout);
+          if (net.phase === 'connecting') {
+            destroyPeer();
+            setOnlineStatus('حدث خطأ أثناء الاتصال بالغرفة. حاول مرة أخرى.', 'error');
+            updateModeUI();
+          }
+        });
+      });
+
+      peer.on('error', (err) => {
+        destroyPeer();
+        setOnlineStatus(getPeerErrorArabic(err), 'error');
+        updateModeUI();
+      });
+    }
+
+    function getPeerErrorArabic(err) {
+      const t = err && err.type;
+      if (t === 'peer-unavailable') return 'الغرفة غير موجودة أو أُغلقت — تأكد من الرمز وحاول مجدداً.';
+      if (t === 'unavailable-id') return 'الرمز محجوز حالياً — جرّب إنشاء غرفة جديدة.';
+      if (t === 'network' || t === 'server-error' || t === 'socket-error') return 'تعذّر الاتصال بخادم الربط — تأكد من الإنترنت وجرّب مرة أخرى.';
+      return 'حدث خطأ في الاتصال عن بُعد — حاول مجدداً.';
+    }
+
+    function handleHostMessage(conn, msg) {
+      if (!msg || typeof msg !== 'object' || net.role !== 'host') return;
+
+      if (msg.type === 'JOIN') {
+        if (net.guestConns.has(conn.peer)) return;
+        const activePlayers = net.players.filter(p => p.connected);
+        if (net.phase === 'playing') {
+          conn.send({ type: 'ERROR_MSG', message: 'الجولة بدأت بالفعل — انتظر انتهاءها ثم حاول الدخول.' });
+          setTimeout(() => { try { conn.close(); } catch {} }, 200);
+          return;
+        }
+        if (activePlayers.length >= 4) {
+          conn.send({ type: 'ERROR_MSG', message: 'الغرفة ممتلئة حالياً (الحد الأقصى 4 لاعبين).' });
+          setTimeout(() => { try { conn.close(); } catch {} }, 200);
+          return;
+        }
+        const usedSlots = new Set(activePlayers.map(p => p.slot));
+        let slot = -1;
+        for (let s = 1; s < 4; s++) {
+          if (!usedSlots.has(s)) { slot = s; break; }
+        }
+        if (slot === -1) return;
+
+        const cleanName = String(msg.name || '').trim().slice(0, 16) || `لاعب ${slot + 1}`;
+        const player = {
+          id: conn.peer,
+          name: cleanName,
+          color: PLAYER_COLORS[slot],
+          emoji: PLAYER_EMOJIS[slot],
+          slot,
+          connected: true
+        };
+        net.guestConns.set(conn.peer, { conn, slot });
+        net.players = net.players.filter(p => p.slot !== slot);
+        net.players.push(player);
+        net.players.sort((a, b) => a.slot - b.slot);
+
+        conn.send({
+          type: 'JOINED',
+          roomCode: net.roomCode,
+          mySlot: slot,
+          players: net.players,
+          config: { cat: config.cat, style: config.style, pairs: config.pairs }
+        });
+        broadcastRoomState();
+        sfx.flip();
+        updateModeUI();
+        return;
+      }
+
+      const entry = net.guestConns.get(conn.peer);
+      if (!entry) return;
+      const senderSlot = entry.slot;
+
+      if (msg.type === 'LEAVE') {
+        handleGuestDisconnect(conn);
+        return;
+      }
+
+      if (msg.type === 'CHAT_REACT') {
+        if (!ALLOWED_REACTS.includes(msg.emoji)) return;
+        const p = findPlayerBySlot(game ? game.playersMeta : net.players, senderSlot);
+        const payload = { type: 'CHAT_REACT', slot: senderSlot, name: p.name, emoji: msg.emoji };
+        showReactionFloat(msg.emoji, p.name);
+        broadcast(payload);
+        return;
+      }
+
+      if (!game || !game.online) return;
+
+      if (msg.type === 'CLICK_CARD') {
+        if (game.turn !== senderSlot) return;
+        if (typeof msg.index !== 'number' || !Number.isInteger(msg.index)) return;
+        hostFlipCard(msg.index);
+        return;
+      }
+
+      if (msg.type === 'USE_HINT') {
+        if (game.turn !== senderSlot) return;
+        hostUseHint(senderSlot);
+      }
+    }
+
+    function handleGuestDisconnect(conn) {
+      const entry = net.guestConns.get(conn.peer);
+      if (!entry) return;
+      net.guestConns.delete(conn.peer);
+      const slot = entry.slot;
+      const p = net.players.find(pl => pl.slot === slot);
+      const name = p ? p.name : `لاعب ${slot + 1}`;
+
+      if (net.phase === 'playing' && game && game.online) {
+        if (p) p.connected = false;
+        const gp = game.playersMeta.find(pl => pl.slot === slot);
+        if (gp) gp.connected = false;
+
+        const remaining = game.playersMeta.filter(pl => pl.connected);
+        let resetFlipped = [];
+        if (game.flipped.length === 1 && game.turn === slot) {
+          resetFlipped = [...game.flipped];
+          game.flipped = [];
+        }
+        if (remaining.length >= 1 && game.turn === slot) {
+          game.turn = nextConnectedSlot(game.turn);
+        }
+        const nextP = findPlayerBySlot(game.playersMeta, game.turn);
+        const toast = remaining.length < 2
+          ? `⚠️ غادر ${name} — لم يبقَ سوى لاعب واحد متصل.`
+          : `⚠️ غادر ${name} — الآن دور ${nextP.emoji} ${nextP.name}`;
+        broadcast({
+          type: 'PLAYER_LEFT',
+          slot,
+          name,
+          playersMeta: game.playersMeta,
+          resetFlipped,
+          nextTurnSlot: game.turn,
+          toast
+        });
+        applyPlayerLeft(slot, game.playersMeta, resetFlipped, game.turn, toast);
+      } else {
+        net.players = net.players.filter(pl => pl.slot !== slot);
+        broadcastRoomState();
+        updateModeUI();
+      }
+    }
+
+    function handleGuestMessage(msg) {
+      if (!msg || typeof msg !== 'object') return;
+
+      if (msg.type === 'ERROR_MSG') {
+        destroyPeer();
+        setOnlineStatus(msg.message || 'تعذّر الدخول للغرفة.', 'error');
+        updateModeUI();
+        return;
+      }
+
+      if (msg.type === 'JOINED') {
+        net.active = true;
+        net.role = 'guest';
+        net.roomCode = msg.roomCode;
+        net.mySlot = msg.mySlot;
+        net.players = msg.players || [];
+        if (msg.config) {
+          config.cat = msg.config.cat;
+          config.style = msg.config.style;
+          config.pairs = msg.config.pairs;
+        }
+        net.phase = 'waiting';
+        setOnlineStatus('');
+        sfx.flip();
+        updateModeUI();
+        return;
+      }
+
+      if (msg.type === 'ROOM_STATE') {
+        net.players = msg.players || [];
+        if (msg.config) {
+          config.cat = msg.config.cat;
+          config.style = msg.config.style;
+          config.pairs = msg.config.pairs;
+        }
+        net.phase = msg.phase || 'waiting';
+        updateModeUI();
+        return;
+      }
+
+      if (msg.type === 'GAME_START') {
+        net.phase = 'playing';
+        config.cat = msg.config.cat;
+        config.style = msg.config.style;
+        config.pairs = msg.config.pairs;
+        applyOnlineGameStart(msg);
+        return;
+      }
+
+      if (msg.type === 'FLIP_CARD') {
+        if (!game || !game.online) return;
+        applyFlipVisual(msg.index);
+        game.flipped = msg.flipped;
+        game.turn = msg.turnSlot;
+        updateGameHUD();
+        return;
+      }
+
+      if (msg.type === 'RESOLVE_MATCH') {
+        if (!game || !game.online) return;
+        applyMatchVisual(msg);
+        return;
+      }
+
+      if (msg.type === 'RESOLVE_MISS') {
+        if (!game || !game.online) return;
+        applyMissVisual(msg);
+        return;
+      }
+
+      if (msg.type === 'HINT_START') {
+        if (!game || !game.online) return;
+        applyHintStart(msg.indices, msg.hintsLeft, msg.toast);
+        return;
+      }
+
+      if (msg.type === 'HINT_END') {
+        if (!game || !game.online) return;
+        applyHintEnd(msg.indices);
+        return;
+      }
+
+      if (msg.type === 'PLAYER_LEFT') {
+        if (!game || !game.online) return;
+        applyPlayerLeft(msg.slot, msg.playersMeta, msg.resetFlipped || [], msg.nextTurnSlot, msg.toast);
+        return;
+      }
+
+      if (msg.type === 'CHAT_REACT') {
+        showReactionFloat(msg.emoji, msg.name);
+        return;
+      }
+
+      if (msg.type === 'BACK_TO_LOBBY') {
+        net.phase = 'waiting';
+        showLobbyKeepingRoom();
+      }
+    }
+
+    function returnToOnlineSetup(reasonMsg) {
+      clearPendingTimers();
+      clearInterval(timerInterval);
+      game = null;
+      destroyPeer();
+      winModal.classList.add('hidden');
+      gameView.classList.add('hidden');
+      gameView.classList.remove('flex');
+      lobbyView.classList.remove('hidden');
+      homeBtn.classList.add('hidden');
+      hintBtn.classList.add('hidden');
+      restartTopBtn.classList.add('hidden');
+      onlineReactionsBar.classList.add('hidden');
+      onlineGameBadge.classList.add('hidden');
+      playMode = 'online';
+      setOnlineStatus(reasonMsg || '', reasonMsg ? 'error' : '');
+      updateModeUI();
+    }
+
+    function showLobbyKeepingRoom() {
+      clearPendingTimers();
+      clearInterval(timerInterval);
+      game = null;
+      winModal.classList.add('hidden');
+      gameView.classList.add('hidden');
+      gameView.classList.remove('flex');
+      lobbyView.classList.remove('hidden');
+      homeBtn.classList.add('hidden');
+      hintBtn.classList.add('hidden');
+      restartTopBtn.classList.add('hidden');
+      onlineReactionsBar.classList.add('hidden');
+      onlineGameBadge.classList.add('hidden');
+      homeBtn.textContent = 'المجالات';
+      if (net.active && net.role === 'host') {
+        net.phase = 'waiting';
+        net.players = net.players.filter(p => p.connected);
+        broadcastRoomState();
+      }
+      renderCategories();
+      updateModeUI();
+    }
+
+    function nextConnectedSlot(currentSlot) {
+      const active = game.playersMeta.filter(p => p.connected).map(p => p.slot).sort((a, b) => a - b);
+      if (active.length === 0) return currentSlot;
+      const idx = active.indexOf(currentSlot);
+      if (idx === -1) return active[0];
+      return active[(idx + 1) % active.length];
+    }
 
     // ==================== DECK BUILDER ====================
     function shuffle(arr) {
@@ -1313,11 +2235,45 @@
 
     function startGame() {
       sfx.unlock();
+      clearPendingTimers();
       clearInterval(timerInterval);
 
+      if (playMode === 'online') {
+        if (!net.active || net.role !== 'host') return;
+        const connectedPlayers = net.players.filter(p => p.connected).sort((a, b) => a.slot - b.slot);
+        if (connectedPlayers.length < 2) return;
+
+        net.phase = 'playing';
+        net.players = connectedPlayers.map(p => ({ ...p }));
+        const cards = buildDeck();
+        const hintsBySize = config.pairs >= 15 ? 4 : config.pairs >= 11 ? 3 : 2;
+        const peekMs = config.pairs >= 15 ? 2150 : config.pairs >= 11 ? 1650 : 1250;
+        const scores = { };
+        connectedPlayers.forEach(p => { scores[p.slot] = 0; });
+
+        const startMsg = {
+          type: 'GAME_START',
+          cards,
+          config: { cat: config.cat, style: config.style, pairs: config.pairs },
+          playersMeta: connectedPlayers.map(p => ({ slot: p.slot, name: p.name, color: p.color, emoji: p.emoji, connected: true })),
+          turnSlot: connectedPlayers[0].slot,
+          scores,
+          peekMs,
+          hintsLeft: hintsBySize
+        };
+        broadcast(startMsg);
+        applyOnlineGameStart(startMsg);
+        return;
+      }
+
+      // ---- Local Mode (1-4 players) ----
       const cards = buildDeck();
       const hintsBySize = config.pairs >= 15 ? 4 : config.pairs >= 11 ? 3 : 2;
       game = {
+        online: false,
+        cat: config.cat,
+        style: config.style,
+        pairs: config.pairs,
         cards,
         flipped: [],
         locked: true,
@@ -1329,7 +2285,7 @@
         maxStreak: 0,
         score: 0,
         hintsLeft: hintsBySize,
-        turn: 0, // 0..players-1
+        turn: 0,
         scores: Array(config.players).fill(0),
         started: false
       };
@@ -1339,12 +2295,15 @@
       activeStyleBadge.textContent = config.style === 'smart'
         ? `🧩 ربط ذكي • ${config.pairs * 2} خانة`
         : `🪞 تطابق رمز • ${config.pairs * 2} خانة`;
+      onlineGameBadge.classList.add('hidden');
+      onlineReactionsBar.classList.add('hidden');
 
       lobbyView.classList.add('hidden');
       winModal.classList.add('hidden');
       gameView.classList.remove('hidden');
       gameView.classList.add('flex');
       homeBtn.classList.remove('hidden');
+      homeBtn.textContent = 'المجالات';
       hintBtn.classList.remove('hidden');
       restartTopBtn.classList.remove('hidden');
 
@@ -1364,7 +2323,7 @@
       toastBar.textContent = `👀 ركّز واحفظ أماكن البطاقات (${config.pairs * 2} خانة)...`;
       const allEls = boardGrid.querySelectorAll('.card-scene');
       allEls.forEach(el => el.classList.add('is-flipped'));
-      setTimeout(() => {
+      schedule(() => {
         if (!game) return;
         allEls.forEach(el => el.classList.remove('is-flipped'));
         game.locked = false;
@@ -1375,15 +2334,88 @@
       }, peekMs);
 
       timerInterval = setInterval(() => {
-        if (!game || !game.started || game.matchedPairs >= config.pairs) return;
+        if (!game || !game.started || game.matchedPairs >= game.pairs) return;
         game.seconds++;
         timerText.textContent = formatTime(game.seconds);
       }, 1000);
     }
 
+    function applyOnlineGameStart(msg) {
+      clearPendingTimers();
+      clearInterval(timerInterval);
+
+      game = {
+        online: true,
+        cat: msg.config.cat,
+        style: msg.config.style,
+        pairs: msg.config.pairs,
+        cards: msg.cards.map(c => ({ ...c, matched: false })),
+        playersMeta: msg.playersMeta.map(p => ({ ...p })),
+        flipped: [],
+        locked: true,
+        matchedPairs: 0,
+        moves: 0,
+        hits: 0,
+        seconds: 0,
+        streak: 0,
+        maxStreak: 0,
+        hintsLeft: msg.hintsLeft,
+        turn: msg.turnSlot,
+        scores: { ...msg.scores },
+        started: true
+      };
+
+      const catObj = CATEGORIES.find(c => c.id === game.cat) || CATEGORIES[0];
+      activeCatBadge.textContent = `${catObj.icon} ${catObj.name}`;
+      activeStyleBadge.textContent = game.style === 'smart'
+        ? `🧩 ربط ذكي • ${game.pairs * 2} خانة`
+        : `🪞 تطابق رمز • ${game.pairs * 2} خانة`;
+      onlineGameBadge.textContent = `🌐 ${net.roomCode}`;
+      onlineGameBadge.classList.remove('hidden');
+      onlineReactionsBar.classList.remove('hidden');
+
+      lobbyView.classList.add('hidden');
+      winModal.classList.add('hidden');
+      gameView.classList.remove('hidden');
+      gameView.classList.add('flex');
+      soloStats.classList.add('hidden');
+      multiStats.classList.remove('hidden');
+
+      homeBtn.classList.remove('hidden');
+      homeBtn.textContent = net.role === 'host' ? 'الغرفة' : 'خروج';
+      hintBtn.classList.remove('hidden');
+      restartTopBtn.classList.toggle('hidden', net.role !== 'host');
+
+      applyBoardCols();
+      renderBoard();
+      updateGameHUD();
+
+      toastBar.textContent = `👀 ركّز واحفظ أماكن البطاقات (${game.pairs * 2} خانة)...`;
+      const allEls = boardGrid.querySelectorAll('.card-scene');
+      allEls.forEach(el => el.classList.add('is-flipped'));
+      schedule(() => {
+        if (!game || !game.online) return;
+        allEls.forEach(el => el.classList.remove('is-flipped'));
+        game.locked = false;
+        showTurnToast();
+        updateGameHUD();
+      }, msg.peekMs || 1650);
+    }
+
+    function showTurnToast() {
+      if (!game || !game.online) return;
+      if (game.turn === net.mySlot) {
+        toastBar.innerHTML = `<span class="font-extrabold" style="color: var(--primary);">🎯 دورك الآن!</span> <span class="text-[var(--foreground)]">اختر بطاقتين مترابطتين</span>`;
+      } else {
+        const p = findPlayerBySlot(game.playersMeta, game.turn);
+        toastBar.innerHTML = `<span>⏳ دور </span><strong style="color:${p.color}">${p.emoji} ${escapeHtml(p.name)}</strong><span> — انتظر دورك...</span>`;
+      }
+    }
+
     function renderBoard() {
       boardGrid.innerHTML = '';
-      const compact = config.pairs >= 13;
+      const compact = (isOnlineGame() ? game.pairs : config.pairs) >= 13;
+      const catMode = isOnlineGame() ? game.cat : config.cat;
 
       game.cards.forEach((card, index) => {
         const scene = document.createElement('div');
@@ -1399,10 +2431,10 @@
               <div class="${compact ? 'w-7 h-7 sm:w-8 sm:h-8 text-sm' : 'w-8 h-8 sm:w-10 sm:h-10 text-base sm:text-lg'} rounded-full flex items-center justify-center bg-[var(--background)] border border-[var(--border)] font-extrabold text-[var(--primary)]">
                 ؟
               </div>
-              <span class="mt-1 text-xs text-[var(--muted-foreground)] font-medium hidden sm:inline">${config.cat === 'all' ? '🌟' : card.cat.icon}</span>
+              <span class="mt-1 text-xs text-[var(--muted-foreground)] font-medium hidden sm:inline">${catMode === 'all' ? '🌟' : card.cat.icon}</span>
             </div>
             <div class="card-face card-back gap-0.5 px-1">
-              ${config.cat === 'all' ? `<span class="absolute top-1 right-1 text-xs px-1 py-0.5 rounded-full font-bold leading-none border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]">${card.cat.icon}</span>` : ''}
+              ${catMode === 'all' ? `<span class="absolute top-1 right-1 text-xs px-1 py-0.5 rounded-full font-bold leading-none border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]">${card.cat.icon}</span>` : ''}
               <span class="${compact ? 'text-lg sm:text-xl' : 'text-xl sm:text-3xl'} leading-none select-none">${card.emoji}</span>
               <span class="text-xs font-extrabold leading-tight text-[var(--foreground)] break-words max-w-full">${card.text}</span>
             </div>
@@ -1423,10 +2455,46 @@
     }
 
     function updateGameHUD() {
-      pairsFoundText.textContent = `${game.matchedPairs}/${config.pairs}`;
+      pairsFoundText.textContent = `${game.matchedPairs}/${game.pairs}`;
       movesText.textContent = game.moves;
       timerText.textContent = formatTime(game.seconds);
       hintCount.textContent = game.hintsLeft;
+
+      if (isOnlineGame()) {
+        const myTurn = game.turn === net.mySlot && !game.locked;
+        hintBtn.disabled = game.hintsLeft <= 0 || !myTurn;
+        hintBtn.style.opacity = hintBtn.disabled ? '0.45' : '1';
+        streakBadge.classList.add('hidden');
+
+        // Visually disable unflipped cards when waiting for opponent's turn
+        Array.from(boardGrid.children).forEach((el, idx) => {
+          const c = game.cards[idx];
+          if (!c || c.matched || game.flipped.includes(idx)) {
+            el.classList.remove('is-disabled');
+          } else {
+            el.classList.toggle('is-disabled', !myTurn);
+          }
+        });
+
+        multiStats.innerHTML = '';
+        game.playersMeta.forEach(p => {
+          const isActive = game.turn === p.slot;
+          const isMe = p.slot === net.mySlot;
+          const sc = game.scores[p.slot] || 0;
+          const chip = document.createElement('div');
+          chip.className = 'px-2.5 py-1 rounded-xl bg-[var(--background)] flex items-center gap-1 font-bold transition-all';
+          chip.style.border = isActive ? `2px solid ${p.color}` : '1px solid var(--border)';
+          chip.style.opacity = !p.connected ? '0.38' : (isActive ? '1' : '0.75');
+          chip.innerHTML = `<span>${p.emoji}</span><span class="max-w-[90px] truncate">${escapeHtml(p.name)}${isMe ? ' (أنت)' : ''}:</span><span class="font-mono tabular-nums">${sc}</span>`;
+          multiStats.appendChild(chip);
+        });
+        const rem = document.createElement('span');
+        rem.className = 'px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono text-xs';
+        rem.textContent = `باقي ${game.pairs - game.matchedPairs}`;
+        multiStats.appendChild(rem);
+        return;
+      }
+
       hintBtn.disabled = game.hintsLeft <= 0 || game.locked;
       hintBtn.style.opacity = game.hintsLeft <= 0 ? '0.45' : '1';
 
@@ -1450,9 +2518,184 @@
         }
         const rem = document.createElement('span');
         rem.className = 'px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono text-xs';
-        rem.textContent = `باقي ${config.pairs - game.matchedPairs}`;
+        rem.textContent = `باقي ${game.pairs - game.matchedPairs}`;
         multiStats.appendChild(rem);
       }
+    }
+
+    function applyFlipVisual(index) {
+      const card = game.cards[index];
+      const el = boardGrid.children[index];
+      if (!card || !el) return;
+      sfx.flip();
+      el.classList.add('is-flipped');
+      el.setAttribute('aria-label', card.text);
+    }
+
+    function applyMatchVisual(msg) {
+      const { i1, i2, matchColor, scorerSlot, scores, matchedPairs, note, catIcon, isWin } = msg;
+      const el1 = boardGrid.children[i1];
+      const el2 = boardGrid.children[i2];
+      game.cards[i1].matched = true;
+      game.cards[i2].matched = true;
+      game.scores = { ...scores };
+      game.matchedPairs = matchedPairs;
+      game.locked = true;
+      sfx.match(game.streak || 1);
+
+      schedule(() => {
+        if (!game) return;
+        el1.style.setProperty('--match-color', matchColor);
+        el2.style.setProperty('--match-color', matchColor);
+        el1.classList.add('is-matched', 'just-matched');
+        el2.classList.add('is-matched', 'just-matched');
+        const scorer = findPlayerBySlot(game.playersMeta, scorerSlot);
+        toastBar.innerHTML = `<span class="font-extrabold" style="color:${matchColor}">${scorer.emoji} نقطة لـ ${escapeHtml(scorer.name)}! ${catIcon}</span> <span class="text-[var(--foreground)]">${escapeHtml(note)}</span>`;
+        game.flipped = [];
+        game.locked = false;
+        updateGameHUD();
+        if (isWin) {
+          schedule(showWin, 420);
+        }
+      }, 220);
+    }
+
+    function applyMissVisual(msg) {
+      const { i1, i2, nextTurnSlot, toast } = msg;
+      const el1 = boardGrid.children[i1];
+      const el2 = boardGrid.children[i2];
+      game.locked = true;
+      sfx.wrong();
+      schedule(() => {
+        if (!game) return;
+        el1.classList.add('is-wrong');
+        el2.classList.add('is-wrong');
+      }, 220);
+      schedule(() => {
+        if (!game) return;
+        el1.classList.remove('is-flipped', 'is-wrong');
+        el2.classList.remove('is-flipped', 'is-wrong');
+        el1.setAttribute('aria-label', 'بطاقة مخفية');
+        el2.setAttribute('aria-label', 'بطاقة مخفية');
+        game.flipped = [];
+        const targetPlayer = game.playersMeta.find(pl => pl.slot === nextTurnSlot);
+        game.turn = (targetPlayer && !targetPlayer.connected) ? nextConnectedSlot(nextTurnSlot) : nextTurnSlot;
+        game.locked = false;
+        if (toast) {
+          toastBar.textContent = toast;
+        } else {
+          showTurnToast();
+        }
+        updateGameHUD();
+      }, 820);
+    }
+
+    function applyHintStart(indices, hintsLeft, toast) {
+      game.hintsLeft = hintsLeft;
+      game.locked = true;
+      sfx.hint();
+      toastBar.textContent = toast || '👁️ كشف خاطف — التقط كل ما تستطيع!';
+      indices.forEach(idx => {
+        const el = boardGrid.children[idx];
+        if (el) el.classList.add('is-flipped');
+      });
+      updateGameHUD();
+    }
+
+    function applyHintEnd(indices) {
+      indices.forEach(idx => {
+        const el = boardGrid.children[idx];
+        if (el && !game.cards[idx].matched && !game.flipped.includes(idx)) {
+          el.classList.remove('is-flipped');
+        }
+      });
+      game.locked = false;
+      showTurnToast();
+      updateGameHUD();
+    }
+
+    function applyPlayerLeft(slot, playersMeta, resetFlipped, nextTurnSlot, toast) {
+      game.playersMeta = playersMeta;
+      resetFlipped.forEach(idx => {
+        const el = boardGrid.children[idx];
+        if (el && !game.cards[idx].matched) {
+          el.classList.remove('is-flipped', 'is-wrong');
+          el.setAttribute('aria-label', 'بطاقة مخفية');
+        }
+      });
+      game.flipped = game.flipped.filter(i => !resetFlipped.includes(i));
+      game.turn = nextTurnSlot;
+      toastBar.textContent = toast;
+      updateGameHUD();
+    }
+
+    function hostFlipCard(index) {
+      if (!game || !game.online || game.locked) return;
+      const card = game.cards[index];
+      if (!card || card.matched || game.flipped.includes(index)) return;
+
+      applyFlipVisual(index);
+      game.flipped.push(index);
+      broadcast({ type: 'FLIP_CARD', index, flipped: [...game.flipped], turnSlot: game.turn });
+
+      if (game.flipped.length === 2) {
+        game.locked = true;
+        const [i1, i2] = game.flipped;
+        const c1 = game.cards[i1];
+        const c2 = game.cards[i2];
+
+        if (c1.pairId === c2.pairId) {
+          game.matchedPairs++;
+          game.scores[game.turn] = (game.scores[game.turn] || 0) + 1;
+          const matchColor = PLAYER_COLORS[game.turn % 4];
+          const isWin = game.matchedPairs >= game.pairs;
+          const msg = {
+            type: 'RESOLVE_MATCH',
+            i1, i2,
+            matchColor,
+            scorerSlot: game.turn,
+            scores: { ...game.scores },
+            matchedPairs: game.matchedPairs,
+            note: c1.note,
+            catIcon: c1.cat.icon,
+            isWin
+          };
+          broadcast(msg);
+          applyMatchVisual(msg);
+        } else {
+          const nextSlot = nextConnectedSlot(game.turn);
+          const nextP = findPlayerBySlot(game.playersMeta, nextSlot);
+          const toast = `خطأ! الآن دور ${nextP.emoji} ${nextP.name} 🎯`;
+          const msg = {
+            type: 'RESOLVE_MISS',
+            i1, i2,
+            nextTurnSlot: nextSlot,
+            toast
+          };
+          broadcast(msg);
+          applyMissVisual(msg);
+        }
+      }
+      updateGameHUD();
+    }
+
+    function hostUseHint(senderSlot) {
+      if (!game || !game.online || game.locked || game.hintsLeft <= 0 || game.matchedPairs >= game.pairs) return;
+      const indices = [];
+      game.cards.forEach((c, idx) => {
+        if (!c.matched && !game.flipped.includes(idx)) indices.push(idx);
+      });
+      if (indices.length === 0) return;
+      const p = findPlayerBySlot(game.playersMeta, senderSlot);
+      const nextHints = game.hintsLeft - 1;
+      const toast = `👁️ ${p.emoji} ${p.name} استخدم تلميحاً!`;
+      broadcast({ type: 'HINT_START', indices, hintsLeft: nextHints, toast });
+      applyHintStart(indices, nextHints, toast);
+      schedule(() => {
+        if (!game || !game.online) return;
+        broadcast({ type: 'HINT_END', indices });
+        applyHintEnd(indices);
+      }, 1400);
     }
 
     function onCardClick(index, el) {
@@ -1460,6 +2703,22 @@
       const card = game.cards[index];
       if (card.matched || game.flipped.includes(index)) return;
 
+      if (isOnlineGame()) {
+        if (game.turn !== net.mySlot) {
+          const curP = findPlayerBySlot(game.playersMeta, game.turn);
+          toastBar.textContent = `⏳ ليس دورك الآن — انتظر ${curP.emoji} ${curP.name}`;
+          return;
+        }
+        sfx.unlock();
+        if (net.role === 'host') {
+          hostFlipCard(index);
+        } else {
+          sendToHost({ type: 'CLICK_CARD', index });
+        }
+        return;
+      }
+
+      // Local Mode
       game.started = true;
       sfx.flip();
       el.classList.add('is-flipped');
@@ -1492,7 +2751,8 @@
           }
 
           sfx.match(game.streak);
-          setTimeout(() => {
+          schedule(() => {
+            if (!game) return;
             el1.style.setProperty('--match-color', matchColor);
             el2.style.setProperty('--match-color', matchColor);
             el1.classList.add('is-matched', 'just-matched');
@@ -1505,8 +2765,8 @@
             game.locked = false;
             updateGameHUD();
 
-            if (game.matchedPairs >= config.pairs) {
-              setTimeout(showWin, 380);
+            if (game.matchedPairs >= game.pairs) {
+              schedule(showWin, 380);
             }
           }, 220);
         } else {
@@ -1515,11 +2775,13 @@
             game.turn = (game.turn + 1) % config.players;
           }
           sfx.wrong();
-          setTimeout(() => {
+          schedule(() => {
+            if (!game) return;
             el1.classList.add('is-wrong');
             el2.classList.add('is-wrong');
           }, 220);
-          setTimeout(() => {
+          schedule(() => {
+            if (!game) return;
             el1.classList.remove('is-flipped', 'is-wrong');
             el2.classList.remove('is-flipped', 'is-wrong');
             el1.setAttribute('aria-label', 'بطاقة مخفية');
@@ -1537,7 +2799,17 @@
     }
 
     function useHint() {
-      if (!game || game.locked || game.hintsLeft <= 0 || game.matchedPairs >= config.pairs) return;
+      if (!game || game.locked || game.hintsLeft <= 0 || game.matchedPairs >= game.pairs) return;
+      if (isOnlineGame()) {
+        if (game.turn !== net.mySlot) return;
+        if (net.role === 'host') {
+          hostUseHint(net.mySlot);
+        } else {
+          sendToHost({ type: 'USE_HINT' });
+        }
+        return;
+      }
+
       game.hintsLeft--;
       game.locked = true;
       sfx.hint();
@@ -1551,7 +2823,7 @@
         }
       });
       updateGameHUD();
-      setTimeout(() => {
+      schedule(() => {
         if (!game) return;
         hiddenEls.forEach(el => el.classList.remove('is-flipped'));
         game.locked = false;
@@ -1563,6 +2835,73 @@
       clearInterval(timerInterval);
       sfx.win();
       fireConfetti();
+
+      if (isOnlineGame()) {
+        net.phase = 'finished';
+        winSoloMetrics.classList.add('hidden');
+        winMultiMetrics.classList.remove('hidden');
+        winRecordBadge.classList.add('hidden');
+
+        const ranking = game.playersMeta
+          .map(p => ({
+            slot: p.slot,
+            name: p.name,
+            score: game.scores[p.slot] || 0,
+            color: p.color,
+            emoji: p.emoji
+          }))
+          .sort((a, b) => b.score - a.score);
+
+        const topScore = ranking[0].score;
+        const winners = ranking.filter(r => r.score === topScore);
+        const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+
+        winMultiMetrics.innerHTML = '';
+        ranking.forEach((r, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between px-3 py-2.5 rounded-xl bg-[var(--background)]';
+          row.style.border = r.score === topScore ? `2px solid ${r.color}` : '1px solid var(--border)';
+          row.innerHTML = `
+            <div class="flex items-center gap-2 font-bold text-sm text-[var(--foreground)] min-w-0">
+              <span class="text-lg shrink-0">${medals[idx] || idx + 1}</span>
+              <span class="truncate">${r.emoji} ${escapeHtml(r.name)}${r.slot === net.mySlot ? ' (أنت)' : ''}</span>
+            </div>
+            <span class="font-mono tabular-nums font-extrabold text-base text-[var(--foreground)] shrink-0">${r.score} زوج</span>
+          `;
+          winMultiMetrics.appendChild(row);
+        });
+
+        if (winners.length === 1) {
+          winEmoji.textContent = '🏆';
+          winStars.textContent = '🎉👑🎉';
+          winTitle.textContent = `فاز ${winners[0].name}!`;
+          winSub.textContent = `الترتيب النهائي من أصل ${game.pairs} زوجاً (${game.pairs * 2} خانة)`;
+        } else {
+          winEmoji.textContent = '🤝';
+          winStars.textContent = '🎉🎉🎉';
+          winTitle.textContent = `تعادل في الصدارة!`;
+          winSub.textContent = `تشارك (${winners.map(w => w.name).join(' و ')}) بـ ${topScore} أزواج لكل منهم!`;
+        }
+
+        if (net.role === 'host') {
+          playAgainBtn.classList.remove('hidden');
+          playAgainBtn.textContent = 'جولة جديدة للجميع 🔄';
+          backLobbyBtn.textContent = 'العودة للغرفة 🏠';
+          winGuestNote.classList.add('hidden');
+        } else {
+          playAgainBtn.classList.add('hidden');
+          backLobbyBtn.textContent = 'خروج من الغرفة 🚪';
+          winGuestNote.classList.remove('hidden');
+        }
+
+        winModal.classList.remove('hidden');
+        return;
+      }
+
+      playAgainBtn.classList.remove('hidden');
+      playAgainBtn.textContent = 'جولة جديدة 🔄';
+      backLobbyBtn.textContent = 'تغيير المجال 🌍';
+      winGuestNote.classList.add('hidden');
 
       if (config.players >= 2) {
         winSoloMetrics.classList.add('hidden');
@@ -1635,6 +2974,18 @@
     }
 
     function goToLobby() {
+      if (isOnlineGame() || net.active) {
+        if (net.role === 'host') {
+          broadcast({ type: 'BACK_TO_LOBBY' });
+          showLobbyKeepingRoom();
+        } else {
+          sendToHost({ type: 'LEAVE' });
+          returnToOnlineSetup('');
+        }
+        return;
+      }
+
+      clearPendingTimers();
       clearInterval(timerInterval);
       game = null;
       winModal.classList.add('hidden');
@@ -1644,10 +2995,74 @@
       homeBtn.classList.add('hidden');
       hintBtn.classList.add('hidden');
       restartTopBtn.classList.add('hidden');
-      updateLobbyMeta();
+      onlineReactionsBar.classList.add('hidden');
+      onlineGameBadge.classList.add('hidden');
+      updateModeUI();
     }
 
     // ==================== EVENT WIRING ====================
+    modeLocalBtn.addEventListener('click', () => {
+      if (net.active) {
+        if (net.role === 'guest') sendToHost({ type: 'LEAVE' });
+        destroyPeer();
+      }
+      playMode = 'local';
+      setOnlineStatus('');
+      sfx.flip();
+      updateModeUI();
+    });
+
+    modeOnlineBtn.addEventListener('click', () => {
+      playMode = 'online';
+      sfx.flip();
+      updateModeUI();
+    });
+
+    createRoomBtn.addEventListener('click', () => createOnlineRoom(false));
+    joinRoomBtn.addEventListener('click', joinOnlineRoom);
+    joinCodeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        joinOnlineRoom();
+      }
+    });
+
+    copyCodeBtn.addEventListener('click', () => {
+      if (net.roomCode) copyText(net.roomCode, copyCodeBtn, '✅ نُسخ!');
+    });
+    copyLinkBtn.addEventListener('click', () => {
+      if (net.roomCode) copyText(getInviteLink(net.roomCode), copyLinkBtn, '✅ نُسخ!');
+    });
+    whatsappShareBtn.addEventListener('click', () => {
+      if (!net.roomCode) return;
+      const link = getInviteLink(net.roomCode);
+      const text = `تعال نلعب "ذاكرة العباقرة" أونلاين! 🧠🔥\nرمز الغرفة: ${net.roomCode}\nاضغط للانضمام مباشرة:\n${link}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    });
+
+    leaveRoomBtn.addEventListener('click', () => {
+      if (net.role === 'guest') sendToHost({ type: 'LEAVE' });
+      returnToOnlineSetup('');
+    });
+
+    document.querySelectorAll('.react-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!isOnlineGame()) return;
+        const now = Date.now();
+        if (now - lastReactAt < 700) return;
+        lastReactAt = now;
+        const emoji = btn.dataset.react;
+        if (!ALLOWED_REACTS.includes(emoji)) return;
+        const me = findPlayerBySlot(game.playersMeta, net.mySlot);
+        if (net.role === 'host') {
+          showReactionFloat(emoji, me.name);
+          broadcast({ type: 'CHAT_REACT', slot: net.mySlot, name: me.name, emoji });
+        } else {
+          sendToHost({ type: 'CHAT_REACT', emoji });
+        }
+      });
+    });
+
     startBtn.addEventListener('click', startGame);
     playAgainBtn.addEventListener('click', startGame);
     restartTopBtn.addEventListener('click', startGame);
@@ -1661,9 +3076,32 @@
       muteBtn.textContent = sfx.muted ? '🔇' : '🔊';
     });
 
+    // Warn gently before leaving active room tab
+    window.addEventListener('beforeunload', () => {
+      if (net.active && net.role === 'guest') {
+        try { sendToHost({ type: 'LEAVE' }); } catch {}
+      }
+      if (net.peer) {
+        try { net.peer.destroy(); } catch {}
+      }
+    });
+
     // Init
+    onlineNameInput.value = savedName;
     renderCategories();
-    updateLobbyMeta();
+
+    // Auto-detect ?room=XXXXX invite link
+    const urlRoom = new URLSearchParams(window.location.search).get('room');
+    if (urlRoom) {
+      const clean = extractRoomCode(urlRoom);
+      if (clean.length >= 4) {
+        playMode = 'online';
+        joinCodeInput.value = clean;
+        setOnlineStatus(`تم تجهيز رمز الغرفة (${clean}) — اكتب اسمك واضغط «دخول 🚪» للانضمام!`);
+      }
+    }
+
+    updateModeUI();
   })();
   </script>
 </body>
