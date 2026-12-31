@@ -1,0 +1,1670 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ذاكرة العباقرة: 28 مجالاً • حتى 4 لاعبين و32 خانة</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #eff6ff;
+      --secondary-foreground: #1e3a8a;
+      --muted-foreground: #64748b;
+      --success: #16a34a;
+      --error: #dc2626;
+      --overlay: rgba(248, 250, 252, 0.78);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0f172a;
+        --foreground: #f1f5f9;
+        --card: #1e293b;
+        --border: #334155;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --secondary: #1e3a8a;
+        --secondary-foreground: #dbeafe;
+        --muted-foreground: #94a3b8;
+        --success: #22c55e;
+        --error: #ef4444;
+        --overlay: rgba(15, 23, 42, 0.78);
+      }
+    }
+    body {
+      font-family: "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+    }
+    body {
+      overflow-x: hidden;
+    }
+
+    #boardGrid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--card-gap, 8px);
+      width: 100%;
+      margin: 0 auto;
+    }
+    .card-scene {
+      perspective: 900px;
+      touch-action: manipulation;
+      flex: 0 0 calc((100% - (var(--cols, 4) - 1) * var(--card-gap, 8px)) / var(--cols, 4));
+      aspect-ratio: 4 / 4.4;
+      min-width: 0;
+    }
+    @media (min-width: 640px) {
+      .card-scene {
+        aspect-ratio: 1 / 0.94;
+      }
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.42s cubic-bezier(0.22, 1.0, 0.36, 1.0);
+      cursor: pointer;
+    }
+    .card-scene.is-flipped .card-inner,
+    .card-scene.is-matched .card-inner {
+      transform: rotateY(180deg);
+    }
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px;
+      overflow: hidden;
+    }
+    .card-front {
+      background-color: var(--card);
+      background-image:
+        repeating-linear-gradient(
+          45deg,
+          transparent,
+          transparent 10px,
+          rgba(128, 128, 128, 0.06) 10px,
+          rgba(128, 128, 128, 0.06) 20px
+        ),
+        repeating-linear-gradient(
+          -45deg,
+          transparent,
+          transparent 10px,
+          rgba(128, 128, 128, 0.06) 10px,
+          rgba(128, 128, 128, 0.06) 20px
+        );
+      border: 1.5px solid var(--border);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .card-scene:not(.is-flipped):not(.is-matched):hover .card-front {
+      border-color: var(--primary);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    .card-scene:not(.is-flipped):not(.is-matched):active .card-inner {
+      transform: scale(0.94);
+    }
+    .card-back {
+      transform: rotateY(180deg);
+      background: var(--card);
+      border: 2px solid var(--border);
+    }
+    .card-scene.is-flipped:not(.is-matched) .card-back {
+      border-color: var(--primary);
+    }
+    .card-scene.is-matched .card-back {
+      border-color: var(--match-color, var(--success));
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
+    }
+
+    @keyframes matchPulse {
+      0% { transform: rotateY(180deg) scale(1); }
+      40% { transform: rotateY(180deg) scale(1.07); }
+      100% { transform: rotateY(180deg) scale(1); }
+    }
+    .card-scene.just-matched .card-inner {
+      animation: matchPulse 0.4s ease;
+    }
+
+    @keyframes shakeWrong {
+      0%, 100% { transform: rotateY(180deg) translateX(0); }
+      20% { transform: rotateY(180deg) translateX(-6px); }
+      45% { transform: rotateY(180deg) translateX(6px); }
+      70% { transform: rotateY(180deg) translateX(-4px); }
+    }
+    .card-scene.is-wrong .card-inner {
+      animation: shakeWrong 0.36s ease;
+    }
+    .card-scene.is-wrong .card-back {
+      border-color: var(--error);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.9) translateY(8px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .anim-pop {
+      animation: popIn 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
+    }
+
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col min-h-screen">
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- Header -->
+  <header class="w-full bg-[var(--card)] border-b border-[var(--border)] px-3 sm:px-5 py-2.5 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-2xl leading-none" aria-hidden="true">🧠</span>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold leading-tight truncate text-[var(--foreground)]">ذاكرة العباقرة</h1>
+          <p class="text-xs text-[var(--muted-foreground)] hidden sm:block">28 مجالاً • 448 زوجاً معرفياً • 1 إلى 4 لاعبين • حتى 32 خانة!</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="homeBtn" type="button" title="القائمة الرئيسية"
+          class="hidden px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-bold cursor-pointer">
+          المجالات
+        </button>
+        <button id="hintBtn" type="button" title="كشف خاطف للبطاقات"
+          class="hidden px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-bold cursor-pointer flex items-center gap-1">
+          <span>👁️</span>
+          <span>تلميح</span>
+          <span id="hintCount" class="font-mono tabular-nums px-1 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">2</span>
+        </button>
+        <button id="restartTopBtn" type="button" title="إعادة الجولة"
+          class="hidden px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-bold cursor-pointer">
+          🔄
+        </button>
+        <button id="muteBtn" type="button" title="تبديل الصوت" aria-label="تبديل الصوت"
+          class="w-8 h-8 flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-sm cursor-pointer">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 py-4 flex flex-col gap-4">
+
+    <!-- SETUP / LOBBY VIEW -->
+    <section id="lobbyView" class="anim-pop flex flex-col gap-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-[var(--foreground)]">اختر مجالك وعدد اللاعبين!</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">28 مجالاً مستقلاً • 16 زوجاً لكل مجال (448 زوجاً!) • تحدٍ فردي أو جماعي حتى 4 لاعبين 🏆</p>
+          </div>
+          <div id="lobbyBestBadge" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-bold self-start sm:self-auto">
+            <span>🏆</span>
+            <span>الأفضل:</span>
+            <span id="lobbyBestText" class="font-mono tabular-nums text-[var(--primary)]">0</span>
+          </div>
+        </div>
+
+        <!-- Grouped Category Picker -->
+        <div id="categoryGroups" class="space-y-3"></div>
+
+        <!-- Options Row -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-[var(--border)]">
+          <!-- Match Style -->
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-[var(--muted-foreground)]">أسلوب المطابقة</div>
+            <div class="grid grid-cols-2 gap-1.5 bg-[var(--background)] p-1 rounded-xl border border-[var(--border)]">
+              <button type="button" data-style="smart"
+                class="style-opt py-1.5 px-2 rounded-lg text-xs font-bold cursor-pointer transition-colors">
+                🧩 ربط ذكي
+              </button>
+              <button type="button" data-style="classic"
+                class="style-opt py-1.5 px-2 rounded-lg text-xs font-bold cursor-pointer transition-colors">
+                🪞 تطابق رمز
+              </button>
+            </div>
+            <p id="styleHint" class="text-xs text-[var(--muted-foreground)] leading-snug"></p>
+          </div>
+
+          <!-- Players: 1, 2, 3, 4 -->
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-[var(--muted-foreground)]">عدد اللاعبين (حتى 4!)</div>
+            <div class="grid grid-cols-4 gap-1 bg-[var(--background)] p-1 rounded-xl border border-[var(--border)]">
+              <button type="button" data-players="1"
+                class="players-opt py-1.5 px-1 rounded-lg text-xs font-bold cursor-pointer transition-colors">1</button>
+              <button type="button" data-players="2"
+                class="players-opt py-1.5 px-1 rounded-lg text-xs font-bold cursor-pointer transition-colors">2</button>
+              <button type="button" data-players="3"
+                class="players-opt py-1.5 px-1 rounded-lg text-xs font-bold cursor-pointer transition-colors">3</button>
+              <button type="button" data-players="4"
+                class="players-opt py-1.5 px-1 rounded-lg text-xs font-bold cursor-pointer transition-colors">4</button>
+            </div>
+            <p id="playersHint" class="text-xs text-[var(--muted-foreground)] leading-snug"></p>
+          </div>
+
+          <!-- Difficulty / Pairs: 7, 9, 11, 13, 15, 16 -->
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-[var(--muted-foreground)]">عدد الأزواج (حتى 32 خانة!)</div>
+            <div class="grid grid-cols-6 gap-1 bg-[var(--background)] p-1 rounded-xl border border-[var(--border)]">
+              <button type="button" data-pairs="7"
+                class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">7</button>
+              <button type="button" data-pairs="9"
+                class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">9</button>
+              <button type="button" data-pairs="11"
+                class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">11</button>
+              <button type="button" data-pairs="13"
+                class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">13</button>
+              <button type="button" data-pairs="15"
+                class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">15</button>
+              <button type="button" data-pairs="16"
+                class="diff-opt py-1.5 px-0.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">16</button>
+            </div>
+            <p id="diffHint" class="text-xs text-[var(--muted-foreground)] leading-snug"></p>
+          </div>
+        </div>
+
+        <button id="startBtn" type="button"
+          class="w-full py-3.5 rounded-xl font-extrabold text-base cursor-pointer shadow-sm transition-transform hover:scale-[1.01] active:scale-[0.98]"
+          style="background: var(--primary); color: var(--primary-foreground);">
+          ابدأ التحدي الآن 🚀
+        </button>
+      </div>
+    </section>
+
+    <!-- GAME VIEW -->
+    <section id="gameView" class="hidden flex-col gap-3 flex-1">
+
+      <!-- Live Stats Strip -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs">
+          <span id="activeCatBadge" class="font-bold px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">
+            🌐 كل المجالات
+          </span>
+          <span id="activeStyleBadge" class="text-[var(--muted-foreground)] font-medium hidden sm:inline">ربط ذكي</span>
+        </div>
+
+        <!-- Solo Stats -->
+        <div id="soloStats" class="flex items-center gap-3 sm:gap-4 text-xs font-mono tabular-nums">
+          <div class="flex items-center gap-1">
+            <span class="font-sans text-[var(--muted-foreground)]">الأزواج</span>
+            <strong id="pairsFoundText" class="text-[var(--foreground)]">0/9</strong>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="font-sans text-[var(--muted-foreground)]">الحركات</span>
+            <strong id="movesText" class="text-[var(--foreground)]">0</strong>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="font-sans text-[var(--muted-foreground)]">الوقت</span>
+            <strong id="timerText" class="text-[var(--foreground)]">0:00</strong>
+          </div>
+          <span id="streakBadge" class="hidden px-2 py-0.5 rounded-full font-bold font-sans"
+            style="background: var(--primary); color: var(--primary-foreground);">🔥 x2</span>
+        </div>
+
+        <!-- Multi-Player Scoreboard (2, 3, or 4 Players!) -->
+        <div id="multiStats" class="hidden flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs"></div>
+      </div>
+
+      <!-- Fact / Match Toast -->
+      <div id="toastBar" class="min-h-[34px] flex items-center justify-center px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-bold text-center text-[var(--muted-foreground)] transition-all">
+        اضغط على أي بطاقتين لإيجاد الزوج الصحيح!
+      </div>
+
+      <!-- Centered Flexible Card Board -->
+      <div class="w-full pb-4">
+        <div id="boardGrid"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- WIN MODAL -->
+  <div id="winModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm" style="background: var(--overlay);">
+    <div class="anim-pop w-full max-w-md bg-[var(--card)] border border-[var(--border)] rounded-2xl p-6 shadow-2xl text-center space-y-4">
+      <div id="winEmoji" class="text-5xl leading-none">🏆</div>
+      <div class="space-y-1">
+        <div id="winStars" class="text-2xl tracking-widest">⭐⭐⭐</div>
+        <h2 id="winTitle" class="text-2xl font-extrabold text-[var(--foreground)]">أحسنت يا عبقري!</h2>
+        <p id="winSub" class="text-xs text-[var(--muted-foreground)]"></p>
+      </div>
+
+      <div id="winRecordBadge" class="hidden inline-block px-3 py-1 rounded-full text-xs font-extrabold"
+        style="background: var(--primary); color: var(--primary-foreground);">
+        🎉 رقم قياسي جديد في هذا المستوى!
+      </div>
+
+      <div id="winSoloMetrics" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+        <div class="p-2 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">النقاط</div>
+          <div id="winScore" class="text-base font-extrabold font-mono tabular-nums text-[var(--foreground)]">0</div>
+        </div>
+        <div class="p-2 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">الحركات</div>
+          <div id="winMoves" class="text-base font-extrabold font-mono tabular-nums text-[var(--foreground)]">0</div>
+        </div>
+        <div class="p-2 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">الوقت</div>
+          <div id="winTime" class="text-base font-extrabold font-mono tabular-nums text-[var(--foreground)]">0:00</div>
+        </div>
+        <div class="p-2 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">الدقة</div>
+          <div id="winAcc" class="text-base font-extrabold font-mono tabular-nums text-[var(--foreground)]">0%</div>
+        </div>
+      </div>
+
+      <!-- Dynamic Podium for 2-4 Players -->
+      <div id="winMultiMetrics" class="hidden space-y-2 text-right"></div>
+
+      <div class="flex flex-col sm:flex-row gap-2 pt-1">
+        <button id="playAgainBtn" type="button"
+          class="flex-1 py-3 rounded-xl font-extrabold text-sm cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98]"
+          style="background: var(--primary); color: var(--primary-foreground);">
+          جولة جديدة 🔄
+        </button>
+        <button id="backLobbyBtn" type="button"
+          class="flex-1 py-3 rounded-xl font-bold text-sm border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer hover:bg-[var(--secondary)]">
+          تغيير المجال 🌍
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const PLAYER_COLORS = ['#3b82f6', '#f97316', '#16a34a', '#ec4899'];
+    const PLAYER_EMOJIS = ['🔵', '🟠', '🟢', '🟣'];
+
+    // ==================== 28 CATEGORIES × 16 PAIRS = 448 KNOWLEDGE PAIRS ====================
+    const CATEGORIES = [
+      { id: 'all',          name: 'كل المجالات',        icon: '🌐', group: 'mix' },
+
+      // Sports (7)
+      { id: 'football',     name: 'كرة القدم',          icon: '⚽', group: 'sports' },
+      { id: 'basketball',   name: 'كرة السلة',          icon: '🏀', group: 'sports' },
+      { id: 'tennis',       name: 'التنس',              icon: '🎾', group: 'sports' },
+      { id: 'swimming',     name: 'السباحة',            icon: '🏊', group: 'sports' },
+      { id: 'volleyball',   name: 'كرة الطائرة',        icon: '🏐', group: 'sports' },
+      { id: 'handball',     name: 'كرة اليد',           icon: '🤾', group: 'sports' },
+      { id: 'other_sports', name: 'رياضات أخرى',        icon: '🏅', group: 'sports' },
+
+      // Science & Knowledge (7)
+      { id: 'science',      name: 'العلوم',             icon: '🔬', group: 'knowledge' },
+      { id: 'space',        name: 'الفضاء والفلك',      icon: '🚀', group: 'knowledge' },
+      { id: 'math',         name: 'الرياضيات',          icon: '📐', group: 'knowledge' },
+      { id: 'medicine',     name: 'الطب والجسم',        icon: '🩺', group: 'knowledge' },
+      { id: 'tech',         name: 'التقنية والبرمجة',   icon: '💻', group: 'knowledge' },
+      { id: 'economics',    name: 'الاقتصاد والمال',    icon: '💰', group: 'knowledge' },
+      { id: 'animals',      name: 'الحيوانات والطبيعة', icon: '🐾', group: 'knowledge' },
+
+      // World & Identity (5)
+      { id: 'algeria',      name: 'الجزائر',            icon: '🇩🇿', group: 'world' },
+      { id: 'geo',          name: 'الجغرافيا',          icon: '🌍', group: 'world' },
+      { id: 'history',      name: 'التاريخ',            icon: '🏛️', group: 'world' },
+      { id: 'islamic',      name: 'القرآن والإسلام',    icon: '🕌', group: 'world' },
+      { id: 'literature',   name: 'الأدب والعربية',     icon: '📚', group: 'world' },
+
+      // Culture & Lifestyle (9)
+      { id: 'life',         name: 'الحياة والثقافة',    icon: '🎭', group: 'culture' },
+      { id: 'riddles',      name: 'الألغاز والذكاء',    icon: '🧩', group: 'culture' },
+      { id: 'movies',       name: 'الأفلام والأنمي',    icon: '🎬', group: 'culture' },
+      { id: 'gaming',       name: 'ألعاب الفيديو',      icon: '🎮', group: 'culture' },
+      { id: 'food',         name: 'المطبخ العالمي',     icon: '🍲', group: 'culture' },
+      { id: 'cars',         name: 'السيارات والمحركات', icon: '🚗', group: 'culture' },
+      { id: 'music',        name: 'الموسيقى والفنون',   icon: '🎵', group: 'culture' },
+      { id: 'professions',  name: 'المهن والقانون',     icon: '⚖️', group: 'culture' },
+      { id: 'english',      name: 'الإنجليزية',         icon: '🇬🇧', group: 'culture' }
+    ];
+
+    const GROUP_META = [
+      { id: 'sports',    title: '🏅 الرياضات (7 مجالات منفصلة)', cls: 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7' },
+      { id: 'knowledge', title: '🔬 العلوم والمعرفة (7 مجالات)', cls: 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7' },
+      { id: 'world',     title: '🌍 العالم والهوية (5 مجالات)', cls: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' },
+      { id: 'culture',   title: '🎭 الثقافة والترفيه والحياة (9 مجالات)', cls: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' }
+    ];
+
+    // Each pair: [emojiA, textA, emojiB, textB, note]
+    const BANK = {
+      football: [
+        ['🇫🇷', 'زيدان', '🏆', 'مونديال 1998', 'قاد زيدان فرنسا للفوز بأول كأس عالم لها سنة 1998'],
+        ['🔵', 'برشلونة', '🏟️', 'كامب نو', 'ملعب كامب نو هو المعقل التاريخي لنادي برشلونة'],
+        ['⚪', 'ريال مدريد', '🏟️', 'سانتياغو برنابيو', 'سمّي ملعب ريال مدريد باسم رئيسه التاريخي برنابيو'],
+        ['🌍', 'أول كأس عالم', '🇺🇾', 'الأوروغواي 1930', 'استضافت الأوروغواي وتوّجت بأول نسخة سنة 1930'],
+        ['🇩🇿', 'رياض محرز', '🦊', 'محاربو الصحراء', 'نجم المنتخب الجزائري وأحد أبرز لاعبي جيله'],
+        ['🥅', 'ركلة جزاء', '📏', '11 متراً', 'تُنفّذ ركلة الجزاء من مسافة 11 متراً عن المرمى'],
+        ['🚫', 'طرد لاعب', '🟥', 'البطاقة الحمراء', 'البطاقة الحمراء تعني مغادرة الملعب فوراً'],
+        ['⚽', '3 أهداف للاعب', '🎩', 'هاتريك', 'تسجيل لاعب ثلاثة أهداف في مباراة واحدة يسمى هاتريك'],
+        ['⏱️', 'الوقت الإضافي', '3️⃣0️⃣', '30 دقيقة', 'الوقتان الإضافيان يُلعبان بـ15 دقيقة لكل شوط'],
+        ['🔴', 'نادي ميلان', '🏟️', 'سان سيرو', 'يتشارك ميلان وإنتر ملعب سان سيرو الشهير'],
+        ['🇪🇺', 'بطولة أوروبا', '🏆', 'يورو', 'تُقام بطولة أمم أوروبا كل أربع سنوات'],
+        ['🌟', 'الكرة الذهبية', '🥇', 'أفضل لاعب', 'جائزة سنوية مرموقة لأفضل لاعب كرة قدم في العالم'],
+        ['🧤', 'حارس المرمى', '✋', 'يمسك الكرة بيده', 'اللاعب الوحيد المسموح له بلمس الكرة بيده داخل منطقته'],
+        ['🚩', 'التسلل', '👀', 'خلف آخر مدافع', 'تُلغى الهجمة إذا كان المهاجم أقرب للمرمى عند التمرير'],
+        ['🏆', 'دوري الأبطال', '⭐', 'ذات الأذنين', 'الكأس الأوروبية الشهيرة بتصميم مقبضيها المميزين'],
+        ['🇧🇷', 'بيليه', '👑', '3 كؤوس عالم', 'اللاعب الوحيد المتوّج بكأس العالم ثلاث مرات']
+      ],
+      basketball: [
+        ['🏀', 'عدد اللاعبين', '5️⃣', '5 لاعبين', 'يدخل كل فريق كرة سلة بخمسة لاعبين على الملعب'],
+        ['🎯', 'الرمية الثلاثية', '3️⃣', '3 نقاط', 'تُحتسب من خارج قوس الثلاث نقاط'],
+        ['🏆', 'أشهر دوري سلة', '🇺🇸', 'NBA', 'الدوري الأمريكي للمحترفين هو الأقوى عالمياً'],
+        ['🐐', 'مايكل جوردان', '🐂', 'شيكاغو بولز', 'تُوّج مع شيكاغو بولز بـ6 ألقاب دوري'],
+        ['👑', 'ليبرون جيمس', '📈', 'الهداف التاريخي', 'أكثر لاعب تسجيلاً للنقاط في تاريخ الـNBA'],
+        ['🐍', 'كوبي براينت', '💜', 'ليكرز', 'قضى مسيرته كلها مع لوس أنجلوس ليكرز'],
+        ['🎯', 'الرمية الحرة', '1️⃣', 'نقطة واحدة', 'تُمنح للاعب بعد تعرضه لخطأ عند التسديد'],
+        ['⏱️', 'مدة الهجمة', '2️⃣4️⃣', '24 ثانية', 'يجب التسديد نحو السلة قبل انتهاء 24 ثانية'],
+        ['📏', 'ارتفاع الحلقة', '3️⃣', '3.05 أمتار', 'الارتفاع الرسمي المعتمد عالمياً لكرة السلة'],
+        ['💥', 'سلام دانك', '🙌', 'كبس في السلة', 'إدخال الكرة بقوة مباشرة داخل الحلقة'],
+        ['🔄', '4 أرباع', '⏱️', '10-12 دقيقة', 'الربع 10 دقائق دولياً و12 دقيقة في الـNBA'],
+        ['🚫', 'المشي بالكرة', '👟', 'ترافلينغ', 'التحرك أكثر من خطوتين دون تنطيط الكرة'],
+        ['✋', 'التصدي للتسديدة', '🛡️', 'بلوك (Block)', 'منع الكرة من الوصول للسلة بشكل قانوني'],
+        ['🤝', 'تمريرة حاسمة', '🎁', 'أسيست', 'تمريرة مباشرة تُمكّن الزميل من تسجيل النقاط'],
+        ['🌐', 'الاتحاد الدولي', '🏛️', 'FIBA', 'الهيئة الدولية المنظمة لبطولات كرة السلة'],
+        ['🏹', 'ستيفن كاري', '🎯', 'ملك الثلاثيات', 'صاحب الرقم القياسي التاريخي في الثلاثيات بالـNBA']
+      ],
+      tennis: [
+        ['🌿', 'ويمبلدون', '🇬🇧', 'ملاعب عشبية', 'أقدم وأعرق بطولة تنس في العالم وتقام في لندن'],
+        ['🧱', 'رولان غاروس', '🇫🇷', 'ملاعب ترابية', 'بطولة فرنسا المفتوحة على التراب الأحمر في باريس'],
+        ['🏆', 'غراند سلام', '4️⃣', '4 بطولات كبرى', 'أستراليا، رولان غاروس، ويمبلدون، وأمريكا المفتوحة'],
+        ['🔢', 'بداية النتيجة (صفر)', '0️⃣', 'Love', 'في لغة التنس يُعبَّر عن الصفر بكلمة Love'],
+        ['⚖️', 'تعادل 40-40', '🔄', 'Deuce', 'بعد التعادل يجب الفوز بنقطتين متتاليتين لحسم الشوط'],
+        ['⚡', 'إرسال ساحق', '🚀', 'Ace', 'إرسال صحيح لا يستطيع الخصم لمسه إطلاقاً'],
+        ['🇪🇸', 'رافاييل نادال', '👑', 'ملك التراب', 'حقق رقماً قياسياً تاريخياً في بطولة رولان غاروس'],
+        ['🇨🇭', 'روجر فيدرر', '🎩', 'أناقة التنس', 'أحد أعظم لاعبي التنس بأسلوبه السلس والأنيق'],
+        ['🇷🇸', 'ديوكوفيتش', '🥇', 'الأكثر تتويجاً', 'أكثر لاعب فوزاً بألقاب الغراند سلام في فردي الرجال'],
+        ['🇺🇸', 'أمريكا المفتوحة', '🔵', 'ملاعب صلبة', 'تُقام سنوياً في نيويورك كآخر بطولات الغراند سلام'],
+        ['🇦🇺', 'أستراليا المفتوحة', '☀️', 'بداية الموسم', 'أول بطولة غراند سلام تُقام في شهر يناير'],
+        ['📊', 'تسلسل النقاط', '🔢', '15 - 30 - 40', 'النظام التاريخي لحساب النقاط داخل شوط التنس'],
+        ['🥅', 'لمس الشبكة بالإرسال', '🔁', 'Let (إعادة)', 'إذا لامست الكرة الشبكة وسقطت داخل المربع يُعاد الإرسال'],
+        ['💥', 'ضربة علوية قوية', '⬆️', 'Smash', 'ضربة ساحقة من فوق الرأس لإنهاء النقطة'],
+        ['🎾', 'تنس الزوجي', '👥', 'لاعبان ضد لاعبين', 'تُستخدم فيه الخطوط الجانبية الإضافية لتوسيع الملعب'],
+        ['👩', 'سيرينا ويليامز', '👑', '23 غراند سلام', 'إحدى أعظم اللاعبات في تاريخ كرة المضرب']
+      ],
+      swimming: [
+        ['🏊', 'السباحة الحرة', '⚡', 'الأسرع غالباً', 'تُسبح في البطولات بأسلوب الكرول لكونه الأسرع'],
+        ['🦋', 'سباحة الفراشة', '💪', 'حركة الدولفين', 'تُعدّ من أكثر السباحة تطلّباً للقوة والتناغم'],
+        ['🐸', 'سباحة الصدر', '🦵', 'حركة الضفدع', 'دفع متماثل بالذراعين والساقين في آنٍ واحد'],
+        ['🔙', 'سباحة الظهر', '👀', 'وجهك للأعلى', 'النمط الوحيد الذي يبدأ بالانطلاق من داخل الماء'],
+        ['📏', 'المسبح الأولمبي', '5️⃣0️⃣', '50 متراً', 'يبلغ طول المسبح الأولمبي المعتمد 50 م وعرضه 25 م'],
+        ['🏅', 'مايكل فيلبس', '🥇', '23 ذهبية', 'أكثر رياضي تتويجاً بالميداليات في تاريخ الأولمبياد'],
+        ['🔄', 'الفردي المتنوع', '4️⃣', '4 سباحات', 'فراشة، ظهر، صدر، ثم حرة بنفس الترتيب!'],
+        ['🤿', 'نظارات السباحة', '👁️', 'حماية العين', 'تحمي العينين من الكلور وتوضّح الرؤية تحت الماء'],
+        ['↔️', 'الدوران السريع', '🔁', 'Flip Turn', 'دوران بهلواني عند الجدار لتوفير أجزاء من الثانية'],
+        ['🚩', 'حارات السباق', '8️⃣', '8 حارات', 'تُرقّم حارات النهائي في الأولمبياد من 1 إلى 8'],
+        ['⚡', 'السباق الأقصر', '5️⃣0️⃣', '50 م حرة', 'يُنهيه أبطال العالم في نحو 21 ثانية فقط!'],
+        ['🌡️', 'حرارة المسبح', '💧', '25° إلى 28° م', 'درجة معتدلة تساعد السباح على الأداء والتنفس'],
+        ['🧢', 'قبعة السباحة', '✨', 'تقليل الاحتكاك', 'تحمي الشعر وتقلل مقاومة الماء أثناء السباق'],
+        ['🚫', 'انطلاقة خاطئة', '⚠️', 'استبعاد فوري', 'القفز قبل صوت صافرة البداية يؤدي للإقصاء'],
+        ['🌊', 'المياه المفتوحة', '🔟', '10 كم ماراثون', 'تُقام في البحار أو البحيرات لمسافة 10 كيلومترات'],
+        ['🦈', 'إيان ثورب', '🇦🇺', 'الطوربيد', 'سبّاح أسترالي أسطوري حصد 5 ميداليات ذهبية أولمبية']
+      ],
+      volleyball: [
+        ['🏐', 'عدد اللاعبين', '6️⃣', '6 لاعبين', 'يتواجد 6 لاعبين من كل فريق في أرض الملعب'],
+        ['🎯', 'نقاط الشوط العادي', '2️⃣5️⃣', '25 نقطة', 'يُحسم الشوط ببلوغ 25 نقطة بفارق نقطتين على الأقل'],
+        ['5️⃣', 'الشوط الخامس', '1️⃣5️⃣', '15 نقطة', 'يُحسم الشوط الفاصل بـ15 نقطة بفارق نقطتين'],
+        ['🛡️', 'الليبيرو', '👕', 'قميص مختلف', 'متخصص في الدفاع والاستقبال ولا يهاجم من الأمام'],
+        ['✋', 'أقصى لمسات للفريق', '3️⃣', '3 لمسات', 'يجب إرسال الكرة عبر الشبكة في اللمسة الثالثة كحد أقصى'],
+        ['🧱', 'حائط الصد', '🙌', 'Block', 'قفز لاعب أو أكثر قرب الشبكة لصد الضربة الساحقة'],
+        ['💥', 'الضربة الساحقة', '🔥', 'Spike', 'ضربة هجومية قوية نحو ملعب الخصم لحسم النقطة'],
+        ['🎁', 'صانع الألعاب', '👐', 'Setter', 'المُعِدّ الذي يجهّز الكرة للمهاجم بدقة عالية'],
+        ['🔄', 'التدوير', '🔁', 'مع عقارب الساعة', 'يدور اللاعبون مركزاً واحداً عند كسب حق الإرسال'],
+        ['📏', 'أبعاد الملعب', '1️⃣8️⃣', '18 × 9 م', 'يقسمه خط المنتصف والشبكة إلى مربعين 9×9'],
+        ['🏆', 'الفوز بالمباراة', '3️⃣', '3 أشواط', 'المباراة تُلعب بنظام الأفضل من 5 أشواط'],
+        ['🚀', 'الإرسال القافز', '⚡', 'Jump Serve', 'إرسال هجومي سريع يُنفّذ بالقفز خارج الخط'],
+        ['🚫', 'لمس الشبكة', '⚠️', 'نقطة للخصم', 'يُمنع على اللاعب لمس الشبكة أثناء اللعب الفعّال'],
+        ['🤲', 'الاستقبال بالساعدين', '🛡️', 'Dig / Bump', 'استقبال الكرة السريعة من أسفل بالذراعين معاً'],
+        ['🏖️', 'الطائرة الشاطئية', '2️⃣', 'لاعبان لكل فريق', 'تُلعب على الرمال بفريقين من لاعبين اثنين فقط'],
+        ['⚡', 'نقطة إرسال مباشر', '🎯', 'Ace', 'تسجيل نقطة مباشرة من الإرسال دون ردّ ناجح']
+      ],
+      handball: [
+        ['🤾', 'عدد اللاعبين', '7️⃣', '7 لاعبين', 'ستة لاعبين في الملعب وحارس مرمى واحد لكل فريق'],
+        ['⏱️', 'مدة المباراة', '6️⃣0️⃣', 'شوطان × 30 د', 'بين الشوطين استراحة مدتها نحو 10 دقائق'],
+        ['📏', 'منطقة المرمى', '6️⃣', '6 أمتار', 'يُمنع على غير الحارس المشي داخل منطقة الستة أمتار'],
+        ['🎯', 'رمية الجزاء', '7️⃣', '7 أمتار', 'مواجهة مباشرة أمام الحارس من مسافة 7 أمتار'],
+        ['👣', 'خطوات بلا تنطيط', '3️⃣', '3 خطوات', 'يمكن حمل الكرة لـ3 خطوات قبل التمرير أو التنطيط'],
+        ['⏱️', 'الوقوف بالكرة', '3️⃣', '3 ثوانٍ', 'لا يجوز الاحتفاظ بالكرة دون حركة لأكثر من 3 ثوانٍ'],
+        ['✌️', 'الإيقاف المؤقت', '2️⃣', 'دقيقتان خارجاً', 'عقوبة للمخالفات القوية يلعب فيها الفريق ناقصاً'],
+        ['🟥', '3 إيقافات دقيقتين', '🚫', 'بطاقة حمراء', 'الإيقاف الثالث يؤدي للطرد النهائي من المباراة'],
+        ['🏆', 'منتخب فرنسا', '🥇', 'زعيم الألقاب', 'أحد أنجح المنتخبات في تاريخ بطولات العالم والأولمبياد'],
+        ['🇩🇿', 'منتخب الجزائر', '👑', '7 ألقاب إفريقية', 'أحد أعرق منتخبات كرة اليد في قارة إفريقيا'],
+        ['🦅', 'الكرة الدوارة', '🎯', 'مخادعة الحارس', 'تسديدة ساقطة أو ملتفة تتجاوز حارس المرمى بذكاء'],
+        ['📏', 'أبعاد الملعب', '4️⃣0️⃣', '40 × 20 م', 'ملعب مستطيل سريع الإيقاع كثير الأهداف'],
+        ['🥅', 'حجم المرمى', '3️⃣', '3 × 2 م', 'مرمى صغير يتألق فيه الحراس بردود فعل سريعة'],
+        ['🚀', 'الهجمة المرتدة', '⚡', 'Fast Break', 'انطلاقة سريعة بعد قطع الكرة لتسجيل هدف سهل'],
+        ['✋', 'خط الرمية الحرة', '9️⃣', '9 أمتار', 'الخط المتقطع الذي تُنفّذ منه أغلب الرميات الحرة'],
+        ['🪽', 'لاعب الجناح', '🎯', 'زاوية التسديد الضيقة', 'يتميز لاعبو الجناح بالقفز العالي والدقة من الأطراف']
+      ],
+      other_sports: [
+        ['♟️', 'الشطرنج', '⬛', '64 مربعاً', 'رقعة الشطرنج تتكون من 8×8 أي 64 مربعاً'],
+        ['🏃', 'الماراثون', '🛣️', '42.2 كم', 'المسافة الرسمية لسباق الماراثون 42.195 كيلومتراً'],
+        ['🏟️', 'الأولمبياد', '⭕', '5 حلقات', 'الحلقات الخمس ترمز لقارات العالم الخمس'],
+        ['🏎️', 'فورمولا 1', '🏁', 'حلبات السرعة', 'أعلى فئة في سباقات السيارات ذات العجلات المكشوفة'],
+        ['🥊', 'الملاكمة', '🔔', 'حلبة وقفازات', 'تُقسم مباريات الملاكمة إلى جولات محددة بجرس'],
+        ['🏓', 'تنس الطاولة', '⚡', 'بينغ بونغ', 'رياضة أولمبية تعتمد على سرعة رد الفعل'],
+        ['🥋', 'الجودو', '🇯🇵', 'رياضة يابانية', 'يعني اسم الجودو باليابانية: الطريق اللين'],
+        ['🚴', 'سباق الدراجات', '🇫🇷', 'طواف فرنسا', 'أشهر سباق دراجات للمحترفين في العالم'],
+        ['🏹', 'الرماية بالسهم', '🎯', 'إصابة الهدف', 'رياضة أولمبية عريقة تعتمد على الثبات والتركيز'],
+        ['🏋️', 'رفع الأثقال', '💪', 'الخطف والنتر', 'الرفعتان الأولمبيتان الأساسيتان في البطولة'],
+        ['🤺', 'المبارزة', '⚔️', 'السيف والقناع', 'رياضة تعتمد على السرعة والرشاقة واللمسة الدقيقة'],
+        ['🤸', 'الجمباز', '⚖️', 'مرونة وتوازن', 'رياضة استعراضية أولمبية تجمع القوة والرشاقة'],
+        ['🎳', 'البولينغ', '🔟', '10 قوارير', 'إسقاط كل القوارير في رمية واحدة يسمى Strike'],
+        ['🥋', 'الكاراتيه', '✋', 'اليد الفارغة', 'فن قتالي ياباني يركز على الانضباط والدفاع'],
+        ['🏃', 'سباق 100 متر', '⚡', 'يوسين بولت', 'سجّل الرقم العالمي الأسطوري 9.58 ثوانٍ!'],
+        ['🏉', 'الركبي', '🥚', 'كرة بيضاوية', 'رياضة جماعية قوية تشتهر بها نيوزيلندا وأوروبا']
+      ],
+      science: [
+        ['💧', 'H₂O', '🌊', 'الماء', 'جزيء الماء يتكوّن من ذرّتَي هيدروجين وذرّة أكسجين'],
+        ['🧂', 'NaCl', '🍚', 'ملح الطعام', 'كلوريد الصوديوم هو الاسم الكيميائي لملح الطعام'],
+        ['🥇', 'رمز الذهب', '✨', 'Au', 'الرمز Au مأخوذ من الكلمة اللاتينية Aurum'],
+        ['🩸', 'مضخة الدم', '❤️', 'القلب', 'يضخ القلب الدم باستمرار عبر الجسم'],
+        ['🧲', 'وحدة القوة', '🍎', 'النيوتن', 'سمّيت تكريماً للعالم إسحاق نيوتن'],
+        ['🫧', 'CO₂', '🌱', 'ثاني أكسيد الكربون', 'تستخدمه النباتات في عملية التركيب الضوئي'],
+        ['🧬', 'الحمض النووي', '🔬', 'DNA', 'يحمل DNA الشيفرة الوراثية للكائنات الحية'],
+        ['🔥', 'غليان الماء', '🌡️', '100° مئوية', 'يغلي الماء النقي عند ضغط سطح البحر عند 100° م'],
+        ['🌬️', 'O₂', '🫁', 'الأكسجين', 'غاز ضروري لتنفس الإنسان ومعظم الكائنات الحية'],
+        ['🧊', 'تجمّد الماء', '❄️', '0° مئوية', 'يتحول الماء النقي من سائل إلى جليد عند الصفر المئوي'],
+        ['⚡', 'التيار الكهربائي', '🔌', 'الأمبير', 'سمّيت وحدة قياسه تكريماً للعالم أمبير'],
+        ['🦴', 'عظام البالغ', '💀', '206 عظمة', 'يتقلص العدد من طفولة الإنسان مع التحام بعض العظام'],
+        ['🧪', 'رمز الحديد', '🏗️', 'Fe', 'مأخوذ من الكلمة اللاتينية Ferrum'],
+        ['🌿', 'الكلوروفيل', '🟢', 'اليخضور', 'الصبغة الخضراء المسؤولة عن امتصاص الضوء في النبات'],
+        ['🔊', 'شدة الصوت', '🎧', 'الديسيبل', 'مقياس لوغاريتمي لمستوى الصوت (dB)'],
+        ['⚛️', 'الذرّة', '🔬', 'أصغر وحدة للعنصر', 'تتكوّن من نواة وإلكترونات تدور حولها']
+      ],
+      space: [
+        ['🪐', 'أكبر كوكب', '🟠', 'المشتري', 'المشتري أضخم كواكب مجموعتنا الشمسية'],
+        ['🔴', 'الكوكب الأحمر', '🚀', 'المريخ', 'لونه الأحمر ناتج عن أكسيد الحديد على سطحه'],
+        ['⚡', 'سرعة الضوء', '🌌', '300 ألف كم/ث', 'الضوء أسرع ما نعرفه في الكون بالفراغ'],
+        ['✨', 'أقرب نجم إلينا', '☀️', 'الشمس', 'يبعد ضوء الشمس عنا نحو 8 دقائق و20 ثانية'],
+        ['🌙', 'أطوار القمر', '🗓️', 'بدر وهلال', 'يتغير شكل القمر المرئي حسب موقعه حول الأرض والشمس'],
+        ['💫', 'مجرتنا', '🌀', 'درب التبانة', 'تضم مجرتنا أكثر من 100 مليار نجم'],
+        ['💍', 'الكوكب ذو الحلقات', '🪐', 'زحل', 'تحيط بزحل حلقات مذهلة من الجليد والصخور'],
+        ['🔥', 'أقرب كوكب للشمس', '🪨', 'عطارد', 'أصغر كوكب في المجموعة الشمسية وأسرعها دوراناً'],
+        ['🌟', 'أشد الكواكب حرارة', '☁️', 'الزهرة', 'غلافه الجوي الكثيف يسبب احتباساً حرارياً شديداً'],
+        ['🌑', 'كسوف الشمس', '🌞', 'حجب القمر للشمس', 'يحدث عندما يقف القمر بين الأرض والشمس'],
+        ['🕳️', 'الثقب الأسود', '🌌', 'جاذبية هائلة', 'منطقة لا يستطيع حتى الضوء الإفلات من جاذبيتها'],
+        ['👨‍🚀', 'أول مشي على القمر', '🇺🇸', 'أرمسترونغ', 'خطا نيل أرمسترونغ على القمر سنة 1969'],
+        ['🔭', 'تلسكوب جيمس ويب', '🌠', 'أعماق الكون', 'يرصد المجرات البعيدة بالأشعة تحت الحمراء'],
+        ['☄️', 'المذنّب', '❄️', 'جسم جليدي بذيل', 'يتكون له ذيل مضيء عندما يقترب من الشمس'],
+        ['🌍', 'السنة الأرضية', '📅', '365 يوماً', 'الزمن الذي تستغرقه الأرض لدورة كاملة حول الشمس'],
+        ['🛸', 'محطة الفضاء الدولية', '🌍', 'مختبر مداري', 'تدور حول الأرض على ارتفاع نحو 400 كم']
+      ],
+      math: [
+        ['✖️', '7 × 8', '🔢', '56', 'حاصل ضرب 7 في 8 يساوي 56'],
+        ['√', '√81', '9️⃣', '9', 'الجذر التربيعي للعدد 81 هو 9 لأن 9×9=81'],
+        ['📐', '3² + 4²', '🎯', '25', '9 + 16 = 25 (ثلاثية فيثاغورس الشهيرة 3-4-5)'],
+        ['🔺', 'زوايا المثلث', '📏', '180°', 'مجموع الزوايا الداخلية لأي مثلث مستوٍ هو 180°'],
+        ['🥧', 'العدد π (باي)', '🔢', '3.14', 'نسبة محيط الدائرة إلى قطرها ≈ 3.14159'],
+        ['✖️', '12 × 12', '💯', '144', 'مربع العدد 12 يساوي 144 (دزينة الدزينة)'],
+        ['%', '25% من 200', '🎯', '50', 'الربع من العدد 200 يساوي 50'],
+        ['⬆️', '2⁵ (أس 5)', '🔢', '32', '2 × 2 × 2 × 2 × 2 = 32'],
+        ['🔑', 'أصغر عدد أولي', '2️⃣', '2', 'العدد 2 هو العدد الأولي الزوجي الوحيد'],
+        ['√', '√144', '🕛', '12', 'الجذر التربيعي للعدد 144 هو 12'],
+        ['⬜', 'محيط مربع ضلعه 5', '📏', '20', 'محيط المربع = 4 × طول الضلع = 20'],
+        ['❗', '6! (عاملي 6)', '🔢', '720', '6×5×4×3×2×1 = 720'],
+        ['📐', 'مساحة المستطيل', '✖️', 'الطول × العرض', 'قانون حساب المساحة لأي مستطيل'],
+        ['%', '50% من 80', '🎯', '40', 'نصف العدد 80 يساوي 40'],
+        ['🔢', '15 × 4', '💯', '60', 'ضعف الـ15 مرتين يساوي 60'],
+        ['📊', 'المتوسط الحسابي', '➗', 'المجموع ÷ العدد', 'مقياس إحصائي أساسي للقيمة الوسطى']
+      ],
+      medicine: [
+        ['❤️', 'القلب', '🩸', 'ضخ الدم', 'ينبض القلب نحو 100 ألف مرة يومياً'],
+        ['🫁', 'الرئتان', '🌬️', 'تبادل الغازات', 'تمدّ الجسم بالأكسجين وتُخرج ثاني أكسيد الكربون'],
+        ['🧠', 'الدماغ', '⚡', 'مركز التحكم', 'يتحكم في التفكير والذاكرة والحركة والحواس'],
+        ['🍽️', 'الكبد', '🧪', 'تنقية الجسم', 'أكبر غدة داخلية وتساعد في الهضم وتنقية الدم'],
+        ['🫘', 'الكليتان', '💧', 'ترشيح الدم', 'تحافظان على توازن الماء والأملاح في الجسم'],
+        ['☀️', 'فيتامين D', '🦴', 'صحة العظام', 'يتكوّن في الجلد عند التعرض المعتدل لأشعة الشمس'],
+        ['🍊', 'فيتامين C', '🛡️', 'دعم المناعة', 'موجود بكثرة في البرتقال والليمون والفلفل'],
+        ['🩸', 'فصيلة O سالب', '🎁', 'معطي عام', 'يمكن التبرع بها لمعظم فصائل الدم في الطوارئ'],
+        ['🩺', 'السماعة الطبية', '👂', 'سماع النبض', 'أداة الطبيب للاستماع لنبضات القلب والتنفس'],
+        ['🦷', 'أسنان البالغ', '😁', '32 سناً', 'بما فيها أضراس العقل الأربعة في الغالب'],
+        ['👁️', 'قرنية العين', '🔍', 'تجميع الضوء', 'الجزء الشفاف الأمامي الذي يوجّه الضوء للداخل'],
+        ['💉', 'اللقاح', '🛡️', 'بناء المناعة', 'يدرّب الجهاز المناعي على مقاومة الأمراض'],
+        ['🌡️', 'حرارة الجسم الطبيعية', '✅', '37° مئوية', 'تتراوح عادة حول 36.5° إلى 37.5° م'],
+        ['🦠', 'كريات الدم البيضاء', '⚔️', 'جيش الدفاع', 'تهاجم البكتيريا والفيروسات لحماية الجسم'],
+        ['🔴', 'كريات الدم الحمراء', '🚚', 'نقل الأكسجين', 'تحمل الأكسجين من الرئتين إلى كل الخلايا'],
+        ['🏥', 'قسم الطوارئ', '🚑', 'الحالات العاجلة', 'يعمل 24 ساعة لاستقبال الإصابات الحرجة']
+      ],
+      tech: [
+        ['⚙️', 'CPU', '🧠', 'المعالج المركزي', 'بمثابة عقل الحاسوب الذي ينفّذ التعليمات'],
+        ['⚡', 'RAM', '💾', 'الذاكرة المؤقتة', 'تحفظ بيانات البرامج المفتوحة مؤقتاً لسرعة الوصول'],
+        ['🦴', 'HTML', '🌐', 'هيكلة الويب', 'تحدد بنية عناصر صفحة الويب وعناوينها'],
+        ['🎨', 'CSS', '✨', 'تنسيق الصفحات', 'تتحكم في الألوان والخطوط وتخطيط الموقع'],
+        ['🌿', 'Git', '🔄', 'إدارة الإصدارات', 'يساعد المبرمجين على تتبّع تغييرات الكود والتعاون'],
+        ['📦', 'البايت الواحد', '🔢', '8 بت', 'البايت الواحد يتكوّن من 8 وحدات بت (Bits)'],
+        ['🐍', 'Python', '💻', 'لغة برمجة', 'لغة شهيرة بوضوحها وقوتها في الذكاء الاصطناعي'],
+        ['📄', 'PDF', '📕', 'ملف مستندات', 'صيغة تحافظ على شكل المستند ثابتاً عبر الأجهزة'],
+        ['📶', 'Wi-Fi', '📡', 'اتصال لاسلكي', 'تقنية لربط الأجهزة بالشبكة دون أسلاك'],
+        ['🔗', 'URL', '🌐', 'عنوان الموقع', 'الرابط الذي يحدد مكان صفحة معينة على الإنترنت'],
+        ['🐛', 'Bug', '⚠️', 'خطأ برمجي', 'مشكلة في الكود تمنع البرنامج من العمل كما ينبغي'],
+        ['💻', 'النظام الثنائي', '🔢', '0 و 1', 'لغة الحاسوب الأساسية المكوّنة من صفر وواحد'],
+        ['🔐', 'HTTPS', '🛡️', 'اتصال مشفّر', 'النسخة الآمنة من HTTP لحماية البيانات المتبادلة'],
+        ['🤖', 'AI', '🧠', 'الذكاء الاصطناعي', 'أنظمة قادرة على التعلم والتحليل ومحاكاة مهارات بشرية'],
+        ['☁️', 'Cloud', '🖥️', 'الحوسبة السحابية', 'حفظ البيانات وتشغيل البرامج عبر خوادم الإنترنت'],
+        ['🌐', 'DNS', '📖', 'دليل النطاقات', 'يحوّل اسم الموقع إلى عنوان IP رقمي']
+      ],
+      economics: [
+        ['🇺🇸', 'الدولار الأمريكي', '💲', 'USD', 'العملة الاحتياطية الأكثر تداولاً في التجارة العالمية'],
+        ['🇪🇺', 'اليورو', '💶', 'EUR', 'العملة الموحدة لغالبية دول الاتحاد الأوروبي'],
+        ['🇩🇿', 'الدينار الجزائري', '🏦', 'DZD', 'العملة الرسمية للجمهورية الجزائرية الديمقراطية الشعبية'],
+        ['🇯🇵', 'الين الياباني', '💴', 'JPY', 'العملة الرسمية لليابان وثالث أكثر عملة تداولاً'],
+        ['📈', 'التضخم', '💸', 'ارتفاع الأسعار', 'انخفاض القوة الشرائية للنقود مع مرور الوقت'],
+        ['⚖️', 'العرض والطلب', '🏷️', 'تحديد السعر', 'القاعدة الأساسية التي تحرك أسعار الأسواق الحرة'],
+        ['🏦', 'البنك المركزي', '💵', 'إصدار العملة', 'يشرف على السياسة النقدية واستقرار الأسعار'],
+        ['📊', 'الأسهم', '🏢', 'ملكية في شركة', 'شراء سهم يجعلك شريكاً بجزء صغير من الشركة'],
+        ['🌍', 'التصدير', '🚢', 'بيع للخارج', 'إرسال السلع والخدمات المحلية لأسواق دول أخرى'],
+        ['📦', 'الاستيراد', '🛬', 'شراء من الخارج', 'جلب المنتجات من دول أخرى لتلبية حاجة السوق'],
+        ['🧾', 'الميزانية', '🧮', 'تخطيط الدخل', 'مقارنة الإيرادات بالمصاريف لتفادي العجز المالي'],
+        ['💎', 'الذهب', '🛡️', 'ملاذ آمن', 'يُستخدم تاريخياً لحفظ القيمة وقت الأزمات'],
+        ['🔄', 'المقايضة', '🤝', 'سلعة بسلعة', 'أقدم أشكال التجارة قبل اختراع النقود'],
+        ['📈', 'الناتج المحلي', '🌐', 'GDP', 'يقيس إجمالي قيمة السلع والخدمات المنتجة في بلد'],
+        ['🪙', 'الفائدة البسيطة', '➕', 'على رأس المال', 'تُحسب كنسبة ثابتة من المبلغ الأصلي فقط'],
+        ['🛒', 'المستهلك', '👤', 'المشتري النهائي', 'الطرف الذي يشتري السلعة لاستخدامها لا لبيعها']
+      ],
+      animals: [
+        ['🐆', 'الفهد (الشيتا)', '⚡', 'أسرع بري', 'يصل إلى سرعة نحو 100 كم/س لثوانٍ قصيرة'],
+        ['🐋', 'الحوت الأزرق', '🌊', 'أضخم كائن', 'أكبر حيوان عاش على كوكب الأرض في التاريخ'],
+        ['🦒', 'الزرافة', '🌳', 'أطول حيوان', 'يساعدها عنقها الطويل في الوصول لأعلى أوراق الأشجار'],
+        ['🦅', 'الصقر الشاهين', '💨', 'أسرع طائر', 'تتجاوز سرعته 300 كم/س عند الانقضاض!'],
+        ['🐙', 'الأخطبوط', '3️⃣', '3 قلوب', 'يمتلك ثلاثة قلوب وذكاءً لافتاً بين اللافقاريات'],
+        ['🐪', 'الجمل', '🏜️', 'سفينة الصحراء', 'يتحمل العطش والحرارة لفترات طويلة بفضل تكيّفه الفريد'],
+        ['🐬', 'الدلفين', '🧠', 'ثديي ذكي', 'يتواصل بأصوات وصفارات ويسبح في مجموعات'],
+        ['🐧', 'البطريق', '❄️', 'طائر لا يطير', 'سبّاح ماهر جداً يعيش غالباً في نصف الكرة الجنوبي'],
+        ['🐝', 'النحلة', '🍯', 'صانعة العسل', 'ضرورية لتلقيح معظم المحاصيل والنباتات المزهرة'],
+        ['🐘', 'الفيل', '👂', 'أضخم بري', 'يتميز بذاكرة قوية وخرطوم فائق الحساسية'],
+        ['🦁', 'الأسد', '👑', 'ملك الغابة', 'يعيش في مجموعات تُسمّى الزمر أو العائلة'],
+        ['🦇', 'الخفاش', '🌙', 'الثديي الطائر', 'يتنقل ليلاً باستخدام الصدى الصوتي (السونار)'],
+        ['🐢', 'السلحفاة', '🛡️', 'الدرع الواقي', 'من أطول الحيوانات عمراً على وجه الأرض'],
+        ['🦘', 'الكنغر', '🇦🇺', 'جراب الصغار', 'حيوان أسترالي يتنقل بقفزات قوية وطويلة'],
+        ['🦈', 'القرش', '🦷', 'أسنان متجددة', 'يستبدل أسنانه باستمرار طوال حياته'],
+        ['🐜', 'النملة', '💪', 'قوة خارقة', 'تحمل أضعاف وزنها وتعيش في مستعمرات منظمة']
+      ],
+      algeria: [
+        ['🏛️', 'مقام الشهيد', '🇩🇿', 'الجزائر العاصمة', 'أشهر معالم العاصمة ودُشّن سنة 1982'],
+        ['🌉', 'قسنطينة', '⛰️', 'مدينة الجسور المعلقة', 'تشتهر بجسورها الشاهقة وتاريخها العلمي العريق'],
+        ['🌊', 'وهران', '🎶', 'الباهية', 'ثاني أكبر مدن الجزائر وتشتهر بقلعة سانتا كروز'],
+        ['🏔️', 'تمنراست', '🌵', 'الأهقار وتاسيلي', 'لؤلؤة الصحراء الجزائرية ذات المناظر الخلابة'],
+        ['🏰', 'القصبة', '🏺', 'تراث عالمي', 'الحي العثماني التاريخي المطل على خليج الجزائر (يونسكو)'],
+        ['📅', 'أول نوفمبر 1954', '🔥', 'اندلاع الثورة', 'اليوم التاريخي لانطلاق ثورة التحرير الجزائرية'],
+        ['🕊️', '5 جويلية 1962', '🎉', 'عيد الاستقلال', 'اليوم الذي نالت فيه الجزائر حريتها واستقلالها'],
+        ['⚽', 'ملعب 5 جويلية', '🏟️', 'العاصمة', 'أكبر وأشهر ملعب تاريخي في الجزائر'],
+        ['🗓️', 'عدد ولايات الجزائر', '🗺️', '58 ولاية', 'أكبر دولة في إفريقيا والعالم العربي مساحةً'],
+        ['🏜️', 'الطاسيلي ناجر', '🖼️', 'رسوم صخرية قديمة', 'متحف طبيعي مفتوح يعود لآلاف السنين'],
+        ['⚔️', 'الأمير عبد القادر', '📜', 'مؤسس الدولة الحديثة', 'قائد المقاومة الجزائرية وأديب ومفكر بارز'],
+        ['🍲', 'الشخشوخة / الكسكس', '🍽️', 'التراث الجزائري', 'أطباق تقليدية فاخرة حاضرة في المناسبات والأعراس'],
+        ['🇩🇿', 'منتخب الجزائر', '🏆', 'كان 1990 و2019', 'توّجت الجزائر بكأس أمم إفريقيا مرتين عامي 1990 و2019'],
+        ['🌲', 'جبال جرجرة', '❄️', 'تيزي وزو والبويرة', 'قمم جبلية ساحرة تُغطى بالثلوج شتاءً'],
+        ['🌊', 'بجاية', '🏰', 'يما قورايا', 'مدينة ساحلية عريقة وتاريخ علمي حافل'],
+        ['🌴', 'بسكرة', '🍯', 'عروس الزيبان', 'تشتهر بإنتاج أجود أنواع تمور دقلة نور عالمياً']
+      ],
+      geo: [
+        ['🇩🇿', 'الجزائر', '🏙️', 'الجزائر العاصمة', 'الجزائر أكبر دولة عربية وإفريقية من حيث المساحة'],
+        ['🇪🇬', 'مصر', '🕌', 'القاهرة', 'القاهرة أكبر مدينة في إفريقيا والعالم العربي'],
+        ['🇯🇵', 'اليابان', '🗼', 'طوكيو', 'تُعرف اليابان بلقب أرض الشمس المشرقة'],
+        ['🇮🇹', 'إيطاليا', '🏟️', 'روما', 'روما تلقّب بالمدينة الخالدة وتضم الكولوسيوم'],
+        ['🌍', 'أطول نهر بإفريقيا', '🌊', 'النيل', 'يجري نهر النيل عبر 11 دولة حتى البحر المتوسط'],
+        ['⛰️', 'أعلى قمة بالعالم', '🏔️', 'إيفرست', 'ارتفاع جبل إيفرست 8848.86 متراً فوق سطح البحر'],
+        ['🌊', 'أكبر محيط', '🐋', 'الهادئ', 'المحيط الهادئ يغطي نحو ثلث سطح الكرة الأرضية'],
+        ['🕌', 'تاج محل', '🇮🇳', 'الهند', 'معلم رخامي شهير في مدينة أغرا بالهند'],
+        ['🗼', 'برج إيفل', '🇫🇷', 'باريس', 'بُني برج إيفل سنة 1889 لمعرض باريس العالمي'],
+        ['🇧🇷', 'البرازيل', '🏛️', 'برازيليا', 'برازيليا هي العاصمة الحديثة للبرازيل'],
+        ['🏜️', 'أكبر صحراء حارة', '🐪', 'الصحراء الكبرى', 'تمتد الصحراء الكبرى عبر شمال إفريقيا بأكمله'],
+        ['🇪🇸', 'إسبانيا', '🏙️', 'مدريد', 'تقع مدريد في قلب شبه الجزيرة الإيبيرية'],
+        ['🇲🇦', 'المغرب', '🏙️', 'الرباط', 'الرباط هي العاصمة الإدارية للمملكة المغربية'],
+        ['🇸🇦', 'السعودية', '🏙️', 'الرياض', 'الرياض أكبر مدن المملكة العربية السعودية وعاصمتها'],
+        ['🇹🇳', 'تونس', '🌊', 'تونس العاصمة', 'تقع تونس على ساحل البحر الأبيض المتوسط'],
+        ['🇨🇦', 'كندا', '🍁', 'أوتاوا', 'عاصمة كندا هي أوتاوا وتشتهر بورقة القيقب']
+      ],
+      history: [
+        ['👨‍⚕️', 'ابن سينا', '📖', 'القانون في الطب', 'كتاب ابن سينا دُرّس في جامعات أوروبا لقرون'],
+        ['📜', 'ابن خلدون', '🏛️', 'المقدمة', 'مؤسس علم الاجتماع الحديث وصاحب المقدمة'],
+        ['🧭', 'ابن بطوطة', '🐪', 'الرحّالة الكبير', 'قطع أكثر من 120 ألف كم في رحلاته عبر العالم'],
+        ['🔺', 'الأهرامات', '🇪🇬', 'الفراعنة', 'أهرامات الجيزة إحدى عجائب الدنيا السبع القديمة'],
+        ['🦁', 'أبو الهول', '🏜️', 'الجيزة', 'تمثال أثري ضخم برأس إنسان وجسد أسد في الجيزة'],
+        ['➗', 'الخوارزمي', '📚', 'علم الجبر', 'مؤسس علم الجبر ومن اسمه اشتُقّت كلمة Algorithm'],
+        ['🇪🇸', 'غرناطة', '🏰', 'قصر الحمراء', 'تحفة معمارية أندلسية خالدة في جنوب إسبانيا'],
+        ['📰', 'المطبعة الحديثة', '⚙️', 'غوتنبرغ', 'ثورة في نشر الكتب والمعرفة خلال القرن الخامس عشر'],
+        ['💡', 'المصباح الكهربائي', '🔌', 'إديسون', 'ساهم إديسون في تطوير المصباح العملي للاستخدام اليومي'],
+        ['🇮🇶', 'بغداد قديماً', '📚', 'بيت الحكمة', 'أعظم مركز للترجمة والعلوم في العصر الذهبي'],
+        ['🏺', 'الحضارة البابلية', '🇮🇶', 'العراق', 'قامت بابل في بلاد الرافدين واشتهرت بشريعة حمورابي'],
+        ['🧱', 'سور الصين العظيم', '🇨🇳', 'الصين', 'أحد أطول الإنشاءات المعمارية في تاريخ البشرية'],
+        ['⛵', 'الأندلس قديماً', '📜', 'قرطبة', 'كانت قرطبة منارة للعلم والمكتبات في أوروبا الوسيطة'],
+        ['🔭', 'ابن الهيثم', '👁️', 'علم البصريات', 'فسّر كيف نرى الأشياء ومهّد لظهور الكاميرا'],
+        ['🏥', 'الزهراوي', '🩺', 'أبو الجراحة', 'عالم أندلسي ابتكر عشرات الأدوات الجراحية الدقيقة'],
+        ['🪨', 'حجر رشيد', '🔑', 'فك الهيروغليفية', 'مكّن من قراءة الكتابة المصرية القديمة بعد قرون']
+      ],
+      islamic: [
+        ['📖', 'أم الكتاب', '🕌', 'سورة الفاتحة', 'سمّيت الفاتحة بأم الكتاب والسبع المثاني'],
+        ['💎', 'قلب القرآن', '📜', 'سورة يس', 'من السور المكية العظيمة المعروفة بقلب القرآن'],
+        ['🔢', 'عدد سور القرآن', '📚', '114 سورة', 'يبدأ بسورة الفاتحة ويختتم بسورة الناس'],
+        ['🌙', 'خير من ألف شهر', '✨', 'ليلة القدر', 'أعظم ليلة في العام وتقع في العشر الأواخر من رمضان'],
+        ['🕌', 'أول قبلة للمسلمين', '🇵🇸', 'المسجد الأقصى', 'أولى القبلتين وثالث الحرمين الشريفين'],
+        ['🏛️', 'أركان الإسلام', '5️⃣', 'خمسة أركان', 'الشهادتان، الصلاة، الزكاة، الصوم، وحج البيت'],
+        ['🌟', 'أركان الإيمان', '6️⃣', 'ستة أركان', 'الإيمان بالله وملائكته وكتبه ورسله واليوم الآخر والقدر'],
+        ['🐋', 'نبي في بطن الحوت', '🌊', 'يونس عليه السلام', 'نجّاه الله بعد تسبيحه: لا إله إلا أنت سبحانك'],
+        ['🚢', 'صاحب السفينة', '🌧️', 'نوح عليه السلام', 'أمره الله بصنع السفينة لينجو بها المؤمنون'],
+        ['🕋', 'بانيا الكعبة', '🏗️', 'إبراهيم وإسماعيل', 'رفع إبراهيم وإسماعيل عليهما السلام قواعد البيت'],
+        ['📜', 'الكتاب المنزل لموسى', '⛰️', 'التوراة', 'أحد الكتب السماوية التي نؤمن بها'],
+        ['🤝', 'الصديق', '🌙', 'أبو بكر رضي الله عنه', 'أول الخلفاء الراشدين وصاحب النبي في الهجرة'],
+        ['⚖️', 'الفاروق', '⚔️', 'عمر بن الخطاب', 'لُقّب بالفاروق لأنه فرّق بين الحق والباطل'],
+        ['🕌', 'الهجرة النبوية', '🌴', 'المدينة المنورة', 'هاجر النبي ﷺ من مكة إلى المدينة وكانت بداية التقويم'],
+        ['💧', 'بئر مباركة بمكة', '🕋', 'زمزم', 'نبع ماء مبارك قرب الكعبة المشرفة'],
+        ['⚔️', 'غزوة بدر الكبرى', '📅', '17 رمضان 2 هـ', 'أول معركة فاصلة وسُمّيت يوم الفرقان']
+      ],
+      literature: [
+        ['✒️', 'المتنبي', '🔥', 'شاعر العرب الكبير', 'من أشهر أبياته: الخيل والليل والبيداء تعرفني'],
+        ['📜', 'أحمد شوقي', '👑', 'أمير الشعراء', 'من أعمدة الشعر العربي الحديث'],
+        ['🇩🇿', 'مفدي زكريا', '🎵', 'شاعر الثورة', 'مؤلف النشيد الوطني الجزائري (قسماً)'],
+        ['📖', 'نجيب محفوظ', '🏅', 'جائزة نوبل', 'أول كاتب عربي يفوز بجائزة نوبل في الأدب سنة 1988'],
+        ['🦁', 'كليلة ودمنة', '🦊', 'ابن المقفع', 'حكايات رمزية خالدة على ألسنة الحيوانات'],
+        ['🌙', 'ألف ليلة وليلة', '🧞', 'شهرزاد', 'كنز من الحكايات الشعبية التي ألهمت العالم'],
+        ['🔤', 'حروف اللغة العربية', '✍️', '28 حرفاً', 'لغة الضاد وإحدى أغنى اللغات بالمفردات'],
+        ['🧭', 'التشبيه والمجاز', '🎨', 'علم البيان', 'من فروع البلاغة العربية لتجميل التعبير'],
+        ['🗣️', 'الفاعل في الجملة', '⬆️', 'مرفوع دائماً', 'من قام بالفعل في الجملة الفعلية'],
+        ['🎯', 'المفعول به', '⬇️', 'منصوب دائماً', 'من وقع عليه فعل الفاعل'],
+        ['📚', 'القاموس / المعجم', '🔍', 'معاني الكلمات', 'مثل لسان العرب لابن منظور'],
+        ['🏰', 'المعلقات السبع', '🏜️', 'شعر جاهلي', 'من أشهر القصائد العربية قبل الإسلام'],
+        ['🌟', 'الجاحظ', '📖', 'البيان والتبيين', 'من أبرز أدباء العصر العباسي ومؤلف كتاب البخلاء'],
+        ['✍️', 'المبتدأ والخبر', '🧱', 'الجملة الاسمية', 'الركنان الأساسيان لكل جملة تبدأ باسم'],
+        ['📝', 'محمود درويش', '🕊️', 'شاعر فلسطين', 'صوت شعري عالمي عبّر عن الأرض والحرية'],
+        ['👓', 'طه حسين', '📖', 'الأيام', 'عميد الأدب العربي صاحب السيرة الذاتية الخالدة الأيام']
+      ],
+      life: [
+        ['🍲', 'الكسكس', '🇩🇿', 'المطبخ المغاربي', 'طبق تقليدي عريق أدرجته اليونسكو ضمن التراث العالمي'],
+        ['🎹', 'البيانو', '🎵', 'مفاتيح موسيقية', 'آلة وترية ذات لوحة مفاتيح سوداء وبيضاء'],
+        ['🐝', 'النحل', '🍯', 'إنتاج العسل', 'يلعب النحل دوراً حيوياً أيضاً في تلقيح النباتات'],
+        ['🎨', 'الألوان الأساسية', '🌈', 'أحمر أصفر أزرق', 'منها تُشتقّ بقية الألوان في الفنون التشكيلية'],
+        ['📅', 'السنة الكبيسة', '📆', '366 يوماً', 'تحدث كل 4 سنوات تقريباً ويصبح فبراير 29 يوماً'],
+        ['✍️', 'القلم والدفتر', '📖', 'الكتابة', 'الكتابة اليدوية تقوّي الذاكرة وتنظّم الأفكار'],
+        ['🧭', 'البوصلة', '⬆️', 'الاتجاهات الأربع', 'تشير إبرتها المغناطيسية دائماً نحو الشمال'],
+        ['🔬', 'المجهر', '🦠', 'رؤية الدقائق', 'يكبّر الكائنات والخلايا التي لا تُرى بالعين المجردة'],
+        ['⚖️', 'الميزان', '📦', 'قياس الكتلة', 'أداة أساسية لقياس الوزن أو الكتلة بدقة'],
+        ['🌈', 'قوس قزح', '7️⃣', '7 ألوان', 'يظهر عندما تنكسر أشعة الشمس داخل قطرات المطر'],
+        ['👨‍🍳', 'الطاهي', '🍳', 'المطبخ', 'فن الطهي يجمع بين الدقة والذوق والإبداع'],
+        ['🍂', 'الفصول الأربعة', '☀️', 'صيف شتاء ربيع خريف', 'تنتج الفصول عن ميل محور الأرض أثناء دورانها'],
+        ['🎸', 'الغيتار', '🎶', '6 أوتار', 'الآلة الوترية الأشهر غالباً ما تضم 6 أوتار'],
+        ['🌡️', 'المحرار', '🤒', 'قياس الحرارة', 'أداة طبية وفيزيائية لمعرفة درجة الحرارة'],
+        ['🗺️', 'الخريطة', '📍', 'معرفة الأماكن', 'تمثيل مصغّر لسطح الأرض يسهّل تحديد المواقع'],
+        ['☕', 'القهوة العربية', '🏺', 'الضيافة والكرم', 'رمز عريق للضيافة في التراث العربي والمغاربي']
+      ],
+      riddles: [
+        ['🚶', 'يمشي بلا أرجل', '⏱️', 'الوقت', 'الساعة والوقت يمضيان باستمرار دون توقف'],
+        ['😬', 'له أسنان ولا يعض', '💇', 'المشط', 'أسنان المشط لتسريح الشعر لا للعض'],
+        ['🕳️', 'كلما أخذت منه كبر', '⛏️', 'الحفرة', 'كلما حفرت أكثر أصبحت الحفرة أكبر'],
+        ['💧', 'يجري بلا قدمين', '🌊', 'النهر', 'ماء النهر يجري نحو البحر بلا توقف'],
+        ['👀', 'له عين ولا يرى', '🪡', 'الإبرة', 'ثقب الإبرة يُسمّى عين الإبرة'],
+        ['👤', 'يتبعك في النور فقط', '🌤️', 'الظل', 'يظهر ظلك عندما يعترض جسمك الضوء'],
+        ['🤲', 'ترميها لتستعملها', '🕸️', 'شبكة الصيد', 'الصياد يرمي الشبكة في البحر ليصطاد'],
+        ['🔥', 'يأكل ولا يشبع', '💨', 'النار', 'إن توقفت عن تغذيتها بالحطب انطفأت'],
+        ['🪞', 'تبتسم له فيبتسم لك', '✨', 'المرآة', 'تعكس المرآة صورتك وحركاتك مباشرة'],
+        ['📖', 'له أوراق وليس شجرة', '📚', 'الكتاب', 'صفحات الكتاب تُسمّى أوراقاً'],
+        ['🎹', 'مفاتيحه لا تفتح باباً', '🎵', 'البيانو', 'مفاتيحه تصدر النغمات لا تفتح الأقفال'],
+        ['🧼', 'يبدأ كبيراً ويصغر', '🫧', 'الصابونة', 'تتآكل الصابونة مع كل استخدام حتى تختفي'],
+        ['🔇', 'تكسره إذا نطقته', '🤫', 'الصمت', 'بمجرد أن تتكلم يزول الصمت فوراً'],
+        ['📅', 'شهر فيه 28 يوماً', '🗓️', 'كل الشهور!', 'جميع الشهور تحتوي على 28 يوماً على الأقل!'],
+        ['💨', 'تسمعه ولا تراه', '🌬️', 'الرياح', 'نحسّ بحركة الهواء ونسمع صوته ولا نراه'],
+        ['📈', 'يصعد ولا ينزل أبداً', '🎂', 'العمر', 'العمر يزداد سنة بعد سنة ولا يعود للوراء']
+      ],
+      movies: [
+        ['🏴‍☠️', 'ون بيس', '👒', 'لوفي', 'قائد طاقم قبعة القش الباحث عن كنز ون بيس'],
+        ['🍥', 'ناروتو', '🦊', 'قرية الورق', 'يحلم ناروتو أن يصبح الهوكاغي في كونوها'],
+        ['🐉', 'دراغون بول', '⚡', 'غوكو', 'البطل الأسطوري الساعي لكرات التنين السبع'],
+        ['🕵️', 'المحقق كونان', '👓', 'سينشي كودو', 'المتحري الشاب الذي تقلص جسده وبقي ذكاؤه'],
+        ['⚔️', 'هجوم العمالقة', '🧣', 'إيرين ييغر', 'أنمي شهير حول الصراع للبقاء خلف الأسوار'],
+        ['⚽', 'كابتن ماجد', '🔥', 'الضربة القاضية', 'أنمي كرة القدم الذي ألهم أجيالاً كاملة'],
+        ['🦁', 'الأسد الملك', '👑', 'سيمبا', 'من أشهر كلاسيكيات أفلام الرسوم المتحركة'],
+        ['🚢', 'تايتانيك', '🧊', 'جبل الجليد', 'فيلم درامي شهير مستوحى من قصة السفينة الحقيقية'],
+        ['⚡', 'هاري بوتر', '🏰', 'هوغوورتس', 'مدرسة السحر التي يدرس فيها هاري وأصدقاؤه'],
+        ['🕷️', 'سبايدرمان', '🕸️', 'بيتر باركر', 'بطل خارق يكتسب قدراته بعد لدغة عنكبوت'],
+        ['🦇', 'باتمان', '🌃', 'مدينة غوثام', 'حارس غوثام الليلي الذي يعتمد على ذكائه وتقنياته'],
+        ['🤠', 'حكاية لعبة', '🧸', 'وودي وباز', 'قصة الألعاب التي تدبّ فيها الحياة عند غياب البشر'],
+        ['🦖', 'حديقة الديناصورات', '🧬', 'جوراسيك بارك', 'سلسلة أفلام حول إعادة الديناصورات للحياة'],
+        ['🤖', 'المتحوّلون', '🚛', 'أوبتيموس برايم', 'روبوتات فضائية تتحول إلى مركبات وآلات'],
+        ['🌊', 'البحث عن نيمو', '🐠', 'سمكة المهرج', 'رحلة أب شجاع عبر المحيط للعثور على ابنه'],
+        ['⚔️', 'قاتل الشياطين', '🌊', 'تانجيرو', 'أنمي حديث شهير برسومياته المذهلة وتقنيات التنفس']
+      ],
+      gaming: [
+        ['⛏️', 'ماينكرافت', '🟩', 'البناء بالمكعبات', 'الأكثر مبيعاً في تاريخ ألعاب الفيديو!'],
+        ['🍄', 'سوبر ماريو', '🎮', 'نينتندو', 'أيقونة الألعاب الشهيرة منذ الثمانينيات'],
+        ['⚡', 'بوكيمون', '🟡', 'بيكاتشو', 'عالم صيد وتدريب المخلوقات الأشهر عالمياً'],
+        ['🪂', 'فورتنايت', '🏗️', 'باتل رويال وبناء', 'لعبة جماعية تجمع القتال والبناء والتحديات'],
+        ['🔫', 'فري فاير / ببجي', '🎯', 'الناجي الأخير', 'أشهر ألعاب البقاء على قيد الحياة بالهواتف'],
+        ['⚽', 'فيفا / FC', '🏟️', 'كرة قدم افتراضية', 'السلسلة الأشهر لمحاكاة مباريات كرة القدم'],
+        ['🟦', 'روبلوكس', '🌍', 'ملايين العوالم', 'منصة تتيح للاعبين تصميم وتجربة ألعابهم'],
+        ['🦔', 'سونيك', '💨', 'القنفذ السريع', 'نجم شركة سيغا الشهير بسرعته الخارقة'],
+        ['🏎️', 'GTA', '🌆', 'عالم مفتوح', 'إحدى أضخم سلاسل الألعاب ذات العالم المفتوح'],
+        ['🗡️', 'زيلدا', '🛡️', 'البطل لينك', 'مغامرة أسطورية لاستكشاف مملكة هايرول'],
+        ['👻', 'باك-مان', '🍒', 'المتاهة الصفراء', 'لعبة كلاسيكية خالدة من عصر الآركيد'],
+        ['🧱', 'تيتريس', '🔄', 'ترتيب القطع', 'لعبة ألغاز روسية أيقونية تعود لسنة 1984'],
+        ['🚀', 'أمونغ أس', '🕵️', 'كشف المحتال', 'لعبة ذكاء جماعية في مركبة فضائية!'],
+        ['🎯', 'كول أوف ديوتي', '🪖', 'تصويب تكتيكي', 'سلسلة شهيرة بأطوارها الجماعية والتنافسية'],
+        ['♟️', 'كلاش رويال', '🏰', 'استراتيجية بطاقات', 'هدم أبراج الخصم باستخدام بطاقات ذكية'],
+        ['🎮', 'بلايستيشن', '🇯🇵', 'سوني', 'إحدى أنجح منصات الألعاب المنزلية عبر الأجيال']
+      ],
+      food: [
+        ['🍕', 'البيتزا', '🇮🇹', 'إيطاليا', 'ولدت البيتزا الحديثة في مدينة نابولي الإيطالية'],
+        ['🍣', 'السوشي', '🇯🇵', 'اليابان', 'أرز متبّل مع أسماك أو خضار يُلفّ بالأعشاب البحرية'],
+        ['🌮', 'التاكو', '🇲🇽', 'المكسيك', 'خبز تورتيلا محشو بلحم وخضار وصلصات حارة'],
+        ['🥐', 'الكرواسون', '🇫🇷', 'فرنسا', 'معجنات هلالية هشة بالزبدة تشتهر على الفطور'],
+        ['🍲', 'الكسكس', '🇩🇿', 'شمال إفريقيا', 'طبق مغاربي عريق مُسجّل في تراث اليونسكو'],
+        ['🍔', 'البرغر', '🇺🇸', 'الولايات المتحدة', 'انتشر عالمياً كأشهر وجبات الشارع السريعة'],
+        ['🥘', 'الباييلا', '🇪🇸', 'إسبانيا', 'طبق أرز بالزعفران والمأكولات البحرية من فالنسيا'],
+        ['🍛', 'الكاري / البرياني', '🇮🇳', 'الهند', 'أطباق غنية بالتوابل العطرية والنكهات القوية'],
+        ['🥙', 'الشاورما / الكباب', '🌍', 'الشرق الأوسط', 'طبق مشهور عالمياً بنكهاته المتنوعة'],
+        ['🧇', 'الوافل', '🇧🇪', 'بلجيكا', 'حلوى ذهبية بنمط المربعات تُقدّم مع العسل أو الشوكولا'],
+        ['🥟', 'النودلز / الرامن', '🇯🇵', 'حساء المعكرونة', 'طبق دافئ شهير جداً في شرق آسيا'],
+        ['🥗', 'الحمص والفلافل', '🇱🇧', 'المطبخ الشامي', 'أكلات نباتية شهية غنية بالبروتين النباتي'],
+        ['🍫', 'الشوكولاتة', '🫘', 'حبوب الكاكاو', 'تُصنع من بذور شجرة الكاكاو الاستوائية'],
+        ['🧂', 'الزعفران', '💎', 'أغلى توابل العالم', 'يُقطف يدوياً من خيوط زهرة الزعفران الدقيقة'],
+        ['🍦', 'الجيلاتو', '🇮🇹', 'مثلجات إيطالية', 'أكثر كثافة وأقل هواءً من الآيس كريم التقليدي'],
+        ['🍯', 'البقلاوة', '✨', 'حلويات بالفستق', 'رقائق عجين محشوة بالمكسرات ومُحلّاة بالقطر']
+      ],
+      cars: [
+        ['🐎', 'فيراري', '🇮🇹', 'الحصان الجامح', 'أسطورة السيارات الرياضية الإيطالية الحمراء'],
+        ['🐂', 'لامبورغيني', '🇮🇹', 'الثور الهائج', 'منافسة فيراري الإيطالية ذات التصاميم الجريئة'],
+        ['⭐', 'مرسيدس بنز', '🇩🇪', 'النجمة الثلاثية', 'ترمز النجمة إلى البر والبحر والجو'],
+        ['🔵', 'BMW', '🇩🇪', 'بافاريا الألمانية', 'شركة ألمانية شهيرة بدقة القيادة والمحركات'],
+        ['🇯🇵', 'تويوتا', '🛡️', 'الاعتمادية', 'من أكثر شركات السيارات مبيعاً وموثوقية عالمياً'],
+        ['⚡', 'تسلا', '🔋', 'سيارات كهربائية', 'رائدة السيارات الكهربائية والقيادة الذكية'],
+        ['🏁', 'بوغاتي', '🇫🇷', 'السرعة القصوى', 'من أسرع وأفخم السيارات الخارقة في العالم'],
+        ['🦁', 'بيجو', '🇫🇷', 'شعار الأسد', 'من أعرق شركات السيارات الفرنسية شعبيةً'],
+        ['🔧', 'محرك الاحتراق', '⛽', 'بنزين أو ديزل', 'يحوّل الطاقة الحرارية للوقود إلى حركة دورانية'],
+        ['🛑', 'نظام ABS', '🛞', 'منع انغلاق الفرامل', 'يساعد السائق في التوجيه أثناء الكبح المفاجئ'],
+        ['💨', 'التيربو', '🚀', 'زيادة قوة المحرك', 'يضغط هواءً أكثر داخل المحرك لتعزيز الأداء'],
+        ['🛢️', 'تغيير الزيت', '🔄', 'حماية المحرك', 'يقلل الاحتكاك والحرارة ويطيل عمر السيارة'],
+        ['🎈', 'الوسادة الهوائية', '🛡️', 'Airbag', 'تنتفخ خلال أجزاء من الثانية لحماية الركاب'],
+        ['⚙️', 'علبة السرعة', '🏎️', 'يدوي أو أوتوماتيك', 'تنظم نقل العزم من المحرك إلى العجلات'],
+        ['🧭', 'نظام GPS', '🛰️', 'تحديد المسار', 'يستخدم الأقمار الصناعية لإرشاد السائق'],
+        ['🔋', 'السيارة الهجينة', '♻️', 'كهرباء + وقود', 'تجمع محركاً كهربائياً ومحرك وقود لتوفير الطاقة']
+      ],
+      music: [
+        ['🎹', 'البيانو', '⚫', '88 مفتاحاً', 'آلة غنية تجمع بين الإيقاع والهارموني'],
+        ['🎸', 'الغيتار', '🎶', '6 أوتار', 'الأكثر شعبية في الموسيقى العالمية الحديثة'],
+        ['🎻', 'الكمان', '🪄', 'قوس العزف', 'آلة وترية ذات صوت دافئ وتعبيري جداً'],
+        ['🪕', 'العود', '🌙', 'أمير الآلات الشرقية', 'آلة عربية أصيلة أساس المقامات الموسيقية'],
+        ['🥁', 'الدربوكة / الطبل', '⏱️', 'ضبط الإيقاع', 'تمنح الموسيقى نبضها وحيويتها'],
+        ['🎷', 'الساكسفون', '🎺', 'موسيقى الجاز', 'آلة نفخ نحاسية ذات طابع دافئ وجذاب'],
+        ['🎼', 'السلم الموسيقي', '🎵', 'دو ري مي...', 'سبع نغمات أساسية تتكرر في أوكتافات مختلفة'],
+        ['🎨', 'ليوناردو دافنشي', '🖼️', 'الموناليزا', 'إحدى أشهر اللوحات الفنية في تاريخ العالم'],
+        ['🌻', 'فان غوخ', '🌌', 'ليلة مرصعة بالنجوم', 'رسام هولندي شهير بضربات فرشاته المميزة'],
+        ['🧊', 'بيكاسو', '🔷', 'المدرسة التكعيبية', 'رائد الفن الحديث وأحد أكثر الرسامين تأثيراً'],
+        ['🇩🇿', 'موسيقى الشعبي', '🎻', 'تراث جزائري', 'أسلوب عريق يجمع العود والمندول والقصائد'],
+        ['🎤', 'الراي الجزائري', '🌍', 'وهران والعالم', 'أدرجته اليونسكو ضمن التراث الثقافي العالمي'],
+        ['🎺', 'البوق', '📯', 'آلة نفخ نحاسية', 'يُستخدم في الفرق العسكرية والأوركسترا'],
+        ['💃', 'الأوركسترا', '👨‍✈️', 'المايسترو', 'يقود العازفين بعصاه لتنسيق التناغم والسرعة'],
+        ['🎧', 'السيمفونية', '🎻', 'بيتهوفن', 'ألّف روائع خالدة رغم فقدانه حاسة السمع'],
+        ['🎭', 'المسرح', '👏', 'أبو الفنون', 'يجمع بين التمثيل والحوار والموسيقى والسينوغرافيا']
+      ],
+      professions: [
+        ['⚖️', 'القاضي', '🏛️', 'إقامة العدل', 'يفصل في النزاعات وفق القانون والأدلة'],
+        ['👨‍⚖️', 'المحامي', '📜', 'الدفاع عن الحقوق', 'يمثّل موكله ويشرح موقفه أمام المحكمة'],
+        ['👨‍⚕️', 'الطبيب', '🩺', 'علاج المرضى', 'يشخّص الأمراض ويصف العلاج المناسب'],
+        ['👷', 'المهندس المعماري', '📐', 'تصميم المباني', 'يحوّل الأفكار إلى مخططات آمنة وجميلة'],
+        ['👨‍🏫', 'المعلّم', '📚', 'بناء الأجيال', 'أساس نهضة المجتمعات ونقل المعرفة'],
+        ['👨‍🚒', 'الإطفائي', '🚒', 'إنقاذ الأرواح', 'يواجه الحرائق والطوارئ بشجاعة عالية'],
+        ['👨‍✈️', 'الطيار', '✈️', 'قيادة الطائرة', 'يربط المدن والقارات بأمان في السماء'],
+        ['👨‍🍳', 'الطاهي (الشيف)', '🍳', 'فنون الطبخ', 'يدير المطبخ ويبتكر الأطباق اللذيذة'],
+        ['📰', 'الصحفي', '🎤', 'نقل الأخبار', 'يتحقق من المعلومات ويطلع الناس على الحقائق'],
+        ['💻', 'المبرمج', '⚙️', 'بناء التطبيقات', 'يكتب الشيفرات التي تشغّل المواقع والهواتف'],
+        ['🦷', 'طبيب الأسنان', '😁', 'صحة الفم', 'يعالج التسوس ويحافظ على ابتسامتك'],
+        ['💊', 'الصيدلي', '🧪', 'صرف الدواء', 'يضمن الجرعات الصحيحة وتوافق الأدوية'],
+        ['⚡', 'الكهربائي', '🔌', 'الشبكات الكهربائية', 'يركّب ويصلح التوصيلات بأمان تام'],
+        ['📷', 'المصوّر', '✨', 'تجميد اللحظات', 'يلتقط الصور الفنية والصحفية بدقة وإضاءة'],
+        ['📜', 'الدستور', '🏛️', 'أسمى قانون', 'ينظّم سلطات الدولة وحقوق وواجبات المواطنين'],
+        ['🤝', 'حق الدفاع', '🛡️', 'محاكمة عادلة', 'مبدأ قانوني يضمن للجميع فرصة عرض حجتهم']
+      ],
+      english: [
+        ['☀️', 'Sun', '🌞', 'شمس', 'النطق التقريبي: صَن'],
+        ['🌙', 'Moon', '✨', 'قمر', 'النطق التقريبي: مُون'],
+        ['📖', 'Book', '📚', 'كتاب', 'النطق التقريبي: بُوك'],
+        ['💧', 'Water', '🥤', 'ماء', 'النطق التقريبي: وُوتَر'],
+        ['🍎', 'Apple', '🌳', 'تفاحة', 'النطق التقريبي: آبِل'],
+        ['🏠', 'House', '🔑', 'منزل', 'النطق التقريبي: هَاوْس'],
+        ['🤝', 'Friend', '😊', 'صديق', 'النطق التقريبي: فرِينْد'],
+        ['⏱️', 'Time', '⌛', 'وقت', 'النطق التقريبي: تَايْم'],
+        ['🧠', 'Memory', '💭', 'ذاكرة', 'النطق التقريبي: مِيمُورِي'],
+        ['⚽', 'Goal', '🥅', 'هدف', 'النطق التقريبي: غُول'],
+        ['🚀', 'Dream', '🌟', 'حلم', 'النطق التقريبي: درِيم'],
+        ['🕊️', 'Peace', '❤️', 'سلام', 'النطق التقريبي: بِيس'],
+        ['🌍', 'World', '🗺️', 'عالم', 'النطق التقريبي: وُورْلْد'],
+        ['🔥', 'Power', '💪', 'قوة', 'النطق التقريبي: بَاوَر'],
+        ['🏆', 'Winner', '🎉', 'فائز', 'النطق التقريبي: وِينَر'],
+        ['🌟', 'Success', '🎯', 'نجاح', 'النطق التقريبي: سَكْسِيس']
+      ]
+    };
+
+    // ==================== WEB AUDIO ====================
+    class Sound {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+      tone(f1, f2, dur, type = 'sine', vol = 0.08, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        const t = this.ctx.currentTime + delay;
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f1, t);
+        if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t + dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g);
+        g.connect(this.ctx.destination);
+        o.start(t);
+        o.stop(t + dur + 0.02);
+      }
+      flip() { this.tone(420, 560, 0.06, 'triangle', 0.045); }
+      match(streak) {
+        const base = Math.min(760, 440 + (streak - 1) * 65);
+        this.tone(base, base * 1.02, 0.14, 'triangle', 0.075, 0);
+        this.tone(base * 1.25, base * 1.28, 0.2, 'triangle', 0.075, 0.075);
+      }
+      wrong() { this.tone(220, 150, 0.18, 'sawtooth', 0.05); }
+      hint() {
+        this.tone(587, 880, 0.18, 'sine', 0.06, 0);
+        this.tone(784, 1174, 0.22, 'sine', 0.055, 0.07);
+      }
+      win() {
+        const notes = [523, 659, 784, 1046, 1318];
+        notes.forEach((n, i) => this.tone(n, n, 0.24, 'triangle', 0.085, i * 0.09));
+      }
+    }
+    const sfx = new Sound();
+
+    // ==================== CONFETTI ====================
+    const confCanvas = document.getElementById('confettiCanvas');
+    const cctx = confCanvas.getContext('2d');
+    let confettiPieces = [];
+    let confRaf = null;
+
+    function fireConfetti() {
+      confCanvas.width = window.innerWidth;
+      confCanvas.height = window.innerHeight;
+      const colors = ['#f97316', '#22c55e', '#3b82f6', '#eab308', '#ec4899', '#8b5cf6'];
+      confettiPieces = Array.from({ length: 115 }, () => ({
+        x: Math.random() * confCanvas.width,
+        y: -20 - Math.random() * 150,
+        vx: (Math.random() - 0.5) * 4.2,
+        vy: 3 + Math.random() * 5.2,
+        w: 7 + Math.random() * 6,
+        h: 5 + Math.random() * 6,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.25,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      }));
+      if (!confRaf) tickConfetti();
+    }
+
+    function tickConfetti() {
+      cctx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+      confettiPieces = confettiPieces.filter(p => p.y < confCanvas.height + 30);
+      for (const p of confettiPieces) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.04;
+        p.rot += p.vrot;
+        cctx.save();
+        cctx.translate(p.x, p.y);
+        cctx.rotate(p.rot);
+        cctx.fillStyle = p.color;
+        cctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        cctx.restore();
+      }
+      if (confettiPieces.length > 0) {
+        confRaf = requestAnimationFrame(tickConfetti);
+      } else {
+        confRaf = null;
+        cctx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+      }
+    }
+
+    // ==================== STATE ====================
+    let config = {
+      cat: 'all',
+      style: 'smart',
+      players: 1,
+      pairs: 9
+    };
+
+    const BEST_KEY = 'genius_memory_best_v4';
+    let bestScores = {};
+    try { bestScores = JSON.parse(localStorage.getItem(BEST_KEY) || '{}'); } catch { bestScores = {}; }
+
+    let game = null;
+    let timerInterval = null;
+
+    // ==================== DOM REFS ====================
+    const lobbyView = document.getElementById('lobbyView');
+    const gameView = document.getElementById('gameView');
+    const categoryGroups = document.getElementById('categoryGroups');
+    const styleHint = document.getElementById('styleHint');
+    const playersHint = document.getElementById('playersHint');
+    const diffHint = document.getElementById('diffHint');
+    const lobbyBestBadge = document.getElementById('lobbyBestBadge');
+    const lobbyBestText = document.getElementById('lobbyBestText');
+    const startBtn = document.getElementById('startBtn');
+
+    const homeBtn = document.getElementById('homeBtn');
+    const hintBtn = document.getElementById('hintBtn');
+    const hintCount = document.getElementById('hintCount');
+    const restartTopBtn = document.getElementById('restartTopBtn');
+    const muteBtn = document.getElementById('muteBtn');
+
+    const activeCatBadge = document.getElementById('activeCatBadge');
+    const activeStyleBadge = document.getElementById('activeStyleBadge');
+    const soloStats = document.getElementById('soloStats');
+    const multiStats = document.getElementById('multiStats');
+    const pairsFoundText = document.getElementById('pairsFoundText');
+    const movesText = document.getElementById('movesText');
+    const timerText = document.getElementById('timerText');
+    const streakBadge = document.getElementById('streakBadge');
+
+    const toastBar = document.getElementById('toastBar');
+    const boardGrid = document.getElementById('boardGrid');
+
+    const winModal = document.getElementById('winModal');
+    const winEmoji = document.getElementById('winEmoji');
+    const winStars = document.getElementById('winStars');
+    const winTitle = document.getElementById('winTitle');
+    const winSub = document.getElementById('winSub');
+    const winRecordBadge = document.getElementById('winRecordBadge');
+    const winSoloMetrics = document.getElementById('winSoloMetrics');
+    const winMultiMetrics = document.getElementById('winMultiMetrics');
+    const winScore = document.getElementById('winScore');
+    const winMoves = document.getElementById('winMoves');
+    const winTime = document.getElementById('winTime');
+    const winAcc = document.getElementById('winAcc');
+    const playAgainBtn = document.getElementById('playAgainBtn');
+    const backLobbyBtn = document.getElementById('backLobbyBtn');
+
+    // ==================== RESPONSIVE BOARD LAYOUT ====================
+    function applyBoardCols() {
+      const w = window.innerWidth;
+      const total = config.pairs * 2;
+      let cols = 4;
+      let gap = 8;
+
+      if (w < 460) {
+        gap = 5;
+        cols = total >= 26 ? (total === 32 ? 4 : 5) : 4;
+      } else if (w < 740) {
+        gap = 7;
+        if (total <= 14) cols = 5;
+        else if (total <= 18) cols = 6;
+        else if (total === 32) cols = 6;
+        else cols = 5;
+      } else {
+        gap = 8;
+        if (total === 14) cols = 7;      // 7×2
+        else if (total === 18) cols = 6; // 6×3
+        else if (total === 22) cols = 6; // 6-6-6-4 centered
+        else if (total === 26) cols = 7; // 7-7-6-6 centered
+        else if (total === 30) cols = 6; // 6×5
+        else cols = 8;                   // 32 = 8×4 exact!
+      }
+
+      boardGrid.style.setProperty('--cols', String(cols));
+      boardGrid.style.setProperty('--card-gap', `${gap}px`);
+      boardGrid.style.maxWidth = cols >= 8 ? '1180px' : cols >= 7 ? '1040px' : cols >= 6 ? '920px' : '720px';
+    }
+    window.addEventListener('resize', () => { if (game) applyBoardCols(); });
+
+    // ==================== LOBBY RENDERING ====================
+    function makeCatBtn(c, fullWidth = false) {
+      const selected = config.cat === c.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `${fullWidth ? 'w-full justify-center py-2.5 px-4' : 'p-2 px-2.5 text-right'} rounded-xl border flex items-center gap-2 cursor-pointer transition-all ${
+        selected
+          ? 'border-2 shadow-sm'
+          : 'border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]'
+      }`;
+      if (selected) {
+        btn.style.borderColor = 'var(--primary)';
+        btn.style.background = 'var(--secondary)';
+      }
+      btn.innerHTML = `
+        <span class="${fullWidth ? 'text-xl' : 'text-lg'} leading-none shrink-0">${c.icon}</span>
+        <span class="text-xs font-bold leading-tight text-[var(--foreground)]">${fullWidth ? `${c.name} — كوكتيل شامل من 28 مجالاً (448 زوجاً!)` : c.name}</span>
+      `;
+      btn.addEventListener('click', () => {
+        config.cat = c.id;
+        sfx.flip();
+        renderCategories();
+        updateLobbyMeta();
+      });
+      return btn;
+    }
+
+    function renderCategories() {
+      categoryGroups.innerHTML = '';
+      const allCat = CATEGORIES.find(c => c.id === 'all');
+      categoryGroups.appendChild(makeCatBtn(allCat, true));
+
+      for (const grp of GROUP_META) {
+        const items = CATEGORIES.filter(c => c.group === grp.id);
+        const wrap = document.createElement('div');
+        wrap.className = 'space-y-1.5';
+
+        const label = document.createElement('div');
+        label.className = 'text-xs font-bold text-[var(--muted-foreground)]';
+        label.textContent = grp.title;
+        wrap.appendChild(label);
+
+        const grid = document.createElement('div');
+        grid.className = `grid ${grp.cls} gap-2`;
+        items.forEach(c => grid.appendChild(makeCatBtn(c, false)));
+        wrap.appendChild(grid);
+        categoryGroups.appendChild(wrap);
+      }
+    }
+
+    function updateLobbyMeta() {
+      document.querySelectorAll('.style-opt').forEach(btn => {
+        const active = btn.dataset.style === config.style;
+        btn.style.background = active ? 'var(--primary)' : 'transparent';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+      styleHint.textContent = config.style === 'smart'
+        ? 'مثال: ماينكرافت ↔ البناء • الموناليزا ↔ دافنشي • 7×8 ↔ 56'
+        : 'مثال: 🇩🇿 الجزائر ↔ 🇩🇿 الجزائر';
+
+      document.querySelectorAll('.players-opt').forEach(btn => {
+        const active = Number(btn.dataset.players) === config.players;
+        btn.style.background = active ? 'var(--primary)' : 'transparent';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+      const pLabels = {
+        1: 'تحدّي الذاكرة الفردي مع السلاسل والنجوم',
+        2: 'منافسة ثنائية — الناجح يلعب مجدداً!',
+        3: 'تحدّي 3 لاعبين مع منصة تتويج 🥇🥈🥉',
+        4: 'حماس جماعي لـ4 لاعبين! (ينصح بـ 30 أو 32 خانة)'
+      };
+      playersHint.textContent = pLabels[config.players] || '';
+
+      document.querySelectorAll('.diff-opt').forEach(btn => {
+        const active = Number(btn.dataset.pairs) === config.pairs;
+        btn.style.background = active ? 'var(--primary)' : 'transparent';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+
+      const dLabels = {
+        7:  '14 خانة (فردي — بدون تعادل ثنائي)',
+        9:  '18 خانة (فردي — مثال 5-4 بدون تعادل)',
+        11: '22 خانة (فردي — مثال 6-5 بدون تعادل)',
+        13: '26 خانة (فردي — مثال 7-6 بدون تعادل)',
+        15: '30 خانة (فردي — مثال 8-7 بدون تعادل)',
+        16: '32 خانة (ملكي 8×4 — ممتاز لـ 3 و4 لاعبين!)'
+      };
+      diffHint.textContent = dLabels[config.pairs] || '';
+
+      const key = `${config.cat}_${config.style}_${config.pairs}`;
+      if (bestScores[key]) {
+        lobbyBestBadge.classList.remove('hidden');
+        lobbyBestText.textContent = bestScores[key];
+      } else {
+        lobbyBestBadge.classList.add('hidden');
+      }
+    }
+
+    document.querySelectorAll('.style-opt').forEach(btn => {
+      btn.addEventListener('click', () => { config.style = btn.dataset.style; sfx.flip(); updateLobbyMeta(); });
+    });
+    document.querySelectorAll('.players-opt').forEach(btn => {
+      btn.addEventListener('click', () => { config.players = Number(btn.dataset.players); sfx.flip(); updateLobbyMeta(); });
+    });
+    document.querySelectorAll('.diff-opt').forEach(btn => {
+      btn.addEventListener('click', () => { config.pairs = Number(btn.dataset.pairs); sfx.flip(); updateLobbyMeta(); });
+    });
+
+    // ==================== DECK BUILDER ====================
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function pickPairs() {
+      if (config.cat === 'all') {
+        const catIds = Object.keys(BANK);
+        const picked = [];
+        const shuffledCats = shuffle(catIds);
+        let round = 0;
+        while (picked.length < config.pairs) {
+          for (const cid of shuffledCats) {
+            if (picked.length >= config.pairs) break;
+            const pool = shuffle(BANK[cid]);
+            const candidate = pool.find(item => !picked.some(p => p.data === item));
+            if (candidate) picked.push({ catId: cid, data: candidate });
+          }
+          round++;
+          if (round > 5) break;
+        }
+        return shuffle(picked);
+      }
+      return shuffle(BANK[config.cat]).slice(0, config.pairs).map(data => ({ catId: config.cat, data }));
+    }
+
+    function buildDeck() {
+      const selectedPairs = pickPairs();
+      const cards = [];
+      selectedPairs.forEach((entry, idx) => {
+        const catMeta = CATEGORIES.find(c => c.id === entry.catId);
+        const [eA, tA, eB, tB, note] = entry.data;
+        if (config.style === 'smart') {
+          cards.push({ id: `${idx}a`, pairId: idx, side: 'A', emoji: eA, text: tA, cat: catMeta, note, matched: false });
+          cards.push({ id: `${idx}b`, pairId: idx, side: 'B', emoji: eB, text: tB, cat: catMeta, note, matched: false });
+        } else {
+          cards.push({ id: `${idx}a`, pairId: idx, side: 'A', emoji: eA, text: tA, cat: catMeta, note, matched: false });
+          cards.push({ id: `${idx}b`, pairId: idx, side: 'B', emoji: eA, text: tA, cat: catMeta, note, matched: false });
+        }
+      });
+      return shuffle(cards);
+    }
+
+    // ==================== GAME START & LOOP ====================
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function startGame() {
+      sfx.unlock();
+      clearInterval(timerInterval);
+
+      const cards = buildDeck();
+      const hintsBySize = config.pairs >= 15 ? 4 : config.pairs >= 11 ? 3 : 2;
+      game = {
+        cards,
+        flipped: [],
+        locked: true,
+        matchedPairs: 0,
+        moves: 0,
+        hits: 0,
+        seconds: 0,
+        streak: 0,
+        maxStreak: 0,
+        score: 0,
+        hintsLeft: hintsBySize,
+        turn: 0, // 0..players-1
+        scores: Array(config.players).fill(0),
+        started: false
+      };
+
+      const catObj = CATEGORIES.find(c => c.id === config.cat);
+      activeCatBadge.textContent = `${catObj.icon} ${catObj.name}`;
+      activeStyleBadge.textContent = config.style === 'smart'
+        ? `🧩 ربط ذكي • ${config.pairs * 2} خانة`
+        : `🪞 تطابق رمز • ${config.pairs * 2} خانة`;
+
+      lobbyView.classList.add('hidden');
+      winModal.classList.add('hidden');
+      gameView.classList.remove('hidden');
+      gameView.classList.add('flex');
+      homeBtn.classList.remove('hidden');
+      hintBtn.classList.remove('hidden');
+      restartTopBtn.classList.remove('hidden');
+
+      if (config.players >= 2) {
+        soloStats.classList.add('hidden');
+        multiStats.classList.remove('hidden');
+      } else {
+        soloStats.classList.remove('hidden');
+        multiStats.classList.add('hidden');
+      }
+
+      applyBoardCols();
+      renderBoard();
+      updateGameHUD();
+
+      const peekMs = config.pairs >= 15 ? 2150 : config.pairs >= 11 ? 1650 : 1250;
+      toastBar.textContent = `👀 ركّز واحفظ أماكن البطاقات (${config.pairs * 2} خانة)...`;
+      const allEls = boardGrid.querySelectorAll('.card-scene');
+      allEls.forEach(el => el.classList.add('is-flipped'));
+      setTimeout(() => {
+        if (!game) return;
+        allEls.forEach(el => el.classList.remove('is-flipped'));
+        game.locked = false;
+        toastBar.textContent = config.players >= 2
+          ? `${PLAYER_EMOJIS[0]} دور اللاعب 1 — الفائز يحتفظ بدوره!`
+          : 'اضغط على أي بطاقتين لإيجاد الزوج الصحيح!';
+        updateGameHUD();
+      }, peekMs);
+
+      timerInterval = setInterval(() => {
+        if (!game || !game.started || game.matchedPairs >= config.pairs) return;
+        game.seconds++;
+        timerText.textContent = formatTime(game.seconds);
+      }, 1000);
+    }
+
+    function renderBoard() {
+      boardGrid.innerHTML = '';
+      const compact = config.pairs >= 13;
+
+      game.cards.forEach((card, index) => {
+        const scene = document.createElement('div');
+        scene.className = 'card-scene';
+        scene.dataset.index = index;
+        scene.setAttribute('role', 'button');
+        scene.setAttribute('tabindex', '0');
+        scene.setAttribute('aria-label', 'بطاقة مخفية');
+
+        scene.innerHTML = `
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <div class="${compact ? 'w-7 h-7 sm:w-8 sm:h-8 text-sm' : 'w-8 h-8 sm:w-10 sm:h-10 text-base sm:text-lg'} rounded-full flex items-center justify-center bg-[var(--background)] border border-[var(--border)] font-extrabold text-[var(--primary)]">
+                ؟
+              </div>
+              <span class="mt-1 text-xs text-[var(--muted-foreground)] font-medium hidden sm:inline">${config.cat === 'all' ? '🌟' : card.cat.icon}</span>
+            </div>
+            <div class="card-face card-back gap-0.5 px-1">
+              ${config.cat === 'all' ? `<span class="absolute top-1 right-1 text-xs px-1 py-0.5 rounded-full font-bold leading-none border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]">${card.cat.icon}</span>` : ''}
+              <span class="${compact ? 'text-lg sm:text-xl' : 'text-xl sm:text-3xl'} leading-none select-none">${card.emoji}</span>
+              <span class="text-xs font-extrabold leading-tight text-[var(--foreground)] break-words max-w-full">${card.text}</span>
+            </div>
+          </div>
+        `;
+
+        const handleFlip = () => onCardClick(index, scene);
+        scene.addEventListener('click', handleFlip);
+        scene.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleFlip();
+          }
+        });
+
+        boardGrid.appendChild(scene);
+      });
+    }
+
+    function updateGameHUD() {
+      pairsFoundText.textContent = `${game.matchedPairs}/${config.pairs}`;
+      movesText.textContent = game.moves;
+      timerText.textContent = formatTime(game.seconds);
+      hintCount.textContent = game.hintsLeft;
+      hintBtn.disabled = game.hintsLeft <= 0 || game.locked;
+      hintBtn.style.opacity = game.hintsLeft <= 0 ? '0.45' : '1';
+
+      if (game.streak >= 2 && config.players === 1) {
+        streakBadge.classList.remove('hidden');
+        streakBadge.textContent = `🔥 x${game.streak}`;
+      } else {
+        streakBadge.classList.add('hidden');
+      }
+
+      if (config.players >= 2) {
+        multiStats.innerHTML = '';
+        for (let i = 0; i < config.players; i++) {
+          const isActive = game.turn === i;
+          const chip = document.createElement('div');
+          chip.className = 'px-2 py-1 rounded-xl bg-[var(--background)] flex items-center gap-1 font-bold transition-all';
+          chip.style.border = isActive ? `2px solid ${PLAYER_COLORS[i]}` : '1px solid var(--border)';
+          chip.style.opacity = isActive ? '1' : '0.72';
+          chip.innerHTML = `<span>${PLAYER_EMOJIS[i]}</span><span>ل${i + 1}:</span><span class="font-mono tabular-nums">${game.scores[i]}</span>`;
+          multiStats.appendChild(chip);
+        }
+        const rem = document.createElement('span');
+        rem.className = 'px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono text-xs';
+        rem.textContent = `باقي ${config.pairs - game.matchedPairs}`;
+        multiStats.appendChild(rem);
+      }
+    }
+
+    function onCardClick(index, el) {
+      if (!game || game.locked) return;
+      const card = game.cards[index];
+      if (card.matched || game.flipped.includes(index)) return;
+
+      game.started = true;
+      sfx.flip();
+      el.classList.add('is-flipped');
+      el.setAttribute('aria-label', card.text);
+      game.flipped.push(index);
+
+      if (game.flipped.length === 2) {
+        game.locked = true;
+        game.moves++;
+        const [i1, i2] = game.flipped;
+        const c1 = game.cards[i1];
+        const c2 = game.cards[i2];
+        const el1 = boardGrid.children[i1];
+        const el2 = boardGrid.children[i2];
+
+        if (c1.pairId === c2.pairId) {
+          game.hits++;
+          game.matchedPairs++;
+          game.streak++;
+          if (game.streak > game.maxStreak) game.maxStreak = game.streak;
+          c1.matched = true;
+          c2.matched = true;
+
+          let matchColor = 'var(--success)';
+          if (config.players >= 2) {
+            game.scores[game.turn]++;
+            matchColor = PLAYER_COLORS[game.turn];
+          } else {
+            game.score += 100 + (game.streak - 1) * 35;
+          }
+
+          sfx.match(game.streak);
+          setTimeout(() => {
+            el1.style.setProperty('--match-color', matchColor);
+            el2.style.setProperty('--match-color', matchColor);
+            el1.classList.add('is-matched', 'just-matched');
+            el2.classList.add('is-matched', 'just-matched');
+            const prefix = config.players >= 2
+              ? `${PLAYER_EMOJIS[game.turn]} نقطة للاعب ${game.turn + 1}!`
+              : `✅ ${c1.cat.icon} ممتاز!`;
+            toastBar.innerHTML = `<span class="font-extrabold" style="color:${matchColor}">${prefix}</span> <span class="text-[var(--foreground)]">${c1.note}</span>`;
+            game.flipped = [];
+            game.locked = false;
+            updateGameHUD();
+
+            if (game.matchedPairs >= config.pairs) {
+              setTimeout(showWin, 380);
+            }
+          }, 220);
+        } else {
+          game.streak = 0;
+          if (config.players >= 2) {
+            game.turn = (game.turn + 1) % config.players;
+          }
+          sfx.wrong();
+          setTimeout(() => {
+            el1.classList.add('is-wrong');
+            el2.classList.add('is-wrong');
+          }, 220);
+          setTimeout(() => {
+            el1.classList.remove('is-flipped', 'is-wrong');
+            el2.classList.remove('is-flipped', 'is-wrong');
+            el1.setAttribute('aria-label', 'بطاقة مخفية');
+            el2.setAttribute('aria-label', 'بطاقة مخفية');
+            game.flipped = [];
+            game.locked = false;
+            toastBar.textContent = config.players >= 2
+              ? `${PLAYER_EMOJIS[game.turn]} خطأ! الآن دور اللاعب ${game.turn + 1} 🎯`
+              : 'حاول مرة أخرى — ركّز على الأماكن! 💪';
+            updateGameHUD();
+          }, 820);
+        }
+        updateGameHUD();
+      }
+    }
+
+    function useHint() {
+      if (!game || game.locked || game.hintsLeft <= 0 || game.matchedPairs >= config.pairs) return;
+      game.hintsLeft--;
+      game.locked = true;
+      sfx.hint();
+      toastBar.textContent = '👁️ كشف خاطف — التقط كل ما تستطيع!';
+      const hiddenEls = [];
+      game.cards.forEach((c, idx) => {
+        if (!c.matched && !game.flipped.includes(idx)) {
+          const el = boardGrid.children[idx];
+          el.classList.add('is-flipped');
+          hiddenEls.push(el);
+        }
+      });
+      updateGameHUD();
+      setTimeout(() => {
+        if (!game) return;
+        hiddenEls.forEach(el => el.classList.remove('is-flipped'));
+        game.locked = false;
+        updateGameHUD();
+      }, 1400);
+    }
+
+    function showWin() {
+      clearInterval(timerInterval);
+      sfx.win();
+      fireConfetti();
+
+      if (config.players >= 2) {
+        winSoloMetrics.classList.add('hidden');
+        winMultiMetrics.classList.remove('hidden');
+        winRecordBadge.classList.add('hidden');
+
+        const ranking = game.scores
+          .map((sc, i) => ({ player: i + 1, score: sc, color: PLAYER_COLORS[i], emoji: PLAYER_EMOJIS[i] }))
+          .sort((a, b) => b.score - a.score);
+
+        const topScore = ranking[0].score;
+        const winners = ranking.filter(r => r.score === topScore);
+        const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+
+        winMultiMetrics.innerHTML = '';
+        ranking.forEach((r, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between px-3 py-2.5 rounded-xl bg-[var(--background)]';
+          row.style.border = r.score === topScore ? `2px solid ${r.color}` : '1px solid var(--border)';
+          row.innerHTML = `
+            <div class="flex items-center gap-2 font-bold text-sm text-[var(--foreground)]">
+              <span class="text-lg">${medals[idx] || idx + 1}</span>
+              <span>${r.emoji} اللاعب ${r.player}</span>
+            </div>
+            <span class="font-mono tabular-nums font-extrabold text-base text-[var(--foreground)]">${r.score} زوج</span>
+          `;
+          winMultiMetrics.appendChild(row);
+        });
+
+        if (winners.length === 1) {
+          winEmoji.textContent = '🏆';
+          winStars.textContent = '🎉👑🎉';
+          winTitle.textContent = `فاز اللاعب ${winners[0].player}!`;
+          winSub.textContent = `الترتيب النهائي من أصل ${config.pairs} زوجاً (${config.pairs * 2} خانة)`;
+        } else {
+          winEmoji.textContent = '🤝';
+          winStars.textContent = '🎉🎉🎉';
+          winTitle.textContent = `تعادل في الصدارة!`;
+          winSub.textContent = `تشارك اللاعبون (${winners.map(w => w.player).join(' و ')}) بـ ${topScore} أزواج لكل منهم — جولة فاصلة؟`;
+        }
+      } else {
+        winSoloMetrics.classList.remove('hidden');
+        winMultiMetrics.classList.add('hidden');
+        const accuracy = Math.round((game.hits / Math.max(1, game.moves)) * 100);
+        const timeBonus = Math.max(0, 400 - game.seconds * 2);
+        const finalScore = game.score + timeBonus + game.hintsLeft * 50;
+
+        const key = `${config.cat}_${config.style}_${config.pairs}`;
+        const prevBest = bestScores[key] || 0;
+        if (finalScore > prevBest) {
+          bestScores[key] = finalScore;
+          localStorage.setItem(BEST_KEY, JSON.stringify(bestScores));
+          winRecordBadge.classList.remove('hidden');
+        } else {
+          winRecordBadge.classList.add('hidden');
+        }
+
+        const stars = accuracy >= 75 ? '⭐⭐⭐' : accuracy >= 50 ? '⭐⭐' : '⭐';
+        winStars.textContent = stars;
+        winEmoji.textContent = accuracy >= 75 ? '🧠' : '🎉';
+        winTitle.textContent = accuracy >= 75 ? 'عبقري بلا منازع!' : accuracy >= 50 ? 'أداء رائع جداً!' : 'أكملت التحدي!';
+        winSub.textContent = `أنهيت ${config.pairs} أزواج (${config.pairs * 2} خانة) • أطول سلسلة: x${game.maxStreak}`;
+        winScore.textContent = finalScore;
+        winMoves.textContent = game.moves;
+        winTime.textContent = formatTime(game.seconds);
+        winAcc.textContent = `${accuracy}%`;
+      }
+
+      winModal.classList.remove('hidden');
+    }
+
+    function goToLobby() {
+      clearInterval(timerInterval);
+      game = null;
+      winModal.classList.add('hidden');
+      gameView.classList.add('hidden');
+      gameView.classList.remove('flex');
+      lobbyView.classList.remove('hidden');
+      homeBtn.classList.add('hidden');
+      hintBtn.classList.add('hidden');
+      restartTopBtn.classList.add('hidden');
+      updateLobbyMeta();
+    }
+
+    // ==================== EVENT WIRING ====================
+    startBtn.addEventListener('click', startGame);
+    playAgainBtn.addEventListener('click', startGame);
+    restartTopBtn.addEventListener('click', startGame);
+    backLobbyBtn.addEventListener('click', goToLobby);
+    homeBtn.addEventListener('click', goToLobby);
+    hintBtn.addEventListener('click', useHint);
+
+    muteBtn.addEventListener('click', () => {
+      sfx.unlock();
+      sfx.muted = !sfx.muted;
+      muteBtn.textContent = sfx.muted ? '🔇' : '🔊';
+    });
+
+    // Init
+    renderCategories();
+    updateLobbyMeta();
+  })();
+  </script>
+</body>
+</html>
